@@ -1,0 +1,277 @@
+/**
+ * Project schema shared by the web app, the Remotion compositions and the
+ * render script. Scene data is plain JSON so a project can be saved, edited,
+ * exported and rendered without touching design code.
+ */
+
+export const SCHEMA_VERSION = 1;
+
+export const STYLE_IDS = ['kinetic', 'modern', 'cinematic'] as const;
+export type StyleId = (typeof STYLE_IDS)[number];
+
+export const SCENE_TYPES = ['title', 'feature', 'stat', 'bullets', 'cta'] as const;
+export type SceneType = (typeof SCENE_TYPES)[number];
+
+export type Scene = {
+  id: string;
+  type: SceneType;
+  seconds: number;
+  title: string;
+  subtitle: string;
+  items: string[];
+  bigNumber: string;
+};
+
+export type ScriptKind = 'commercial' | 'story' | 'creative';
+
+export type ScriptBeat = {
+  type: SceneType;
+  title: string;
+  subtitle: string;
+  items?: string[];
+  bigNumber?: string;
+};
+
+export type Script = {
+  kind: ScriptKind;
+  title: string;
+  logline: string;
+  beats: ScriptBeat[];
+};
+
+export type VoiceSettings = {
+  /** No voice engine is connected yet, so a rendered video is silent. */
+  enabled: boolean;
+  provider: 'none';
+  note: string;
+};
+
+export type ProjectFormat = {
+  width: number;
+  height: number;
+  fps: number;
+};
+
+export type Project = {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  idea: string;
+  language: 'ar' | 'en';
+  styleId: StyleId;
+  format: ProjectFormat;
+  scenes: Scene[];
+  script: Script | null;
+  scriptSource: 'demo' | 'gemini' | 'manual';
+  voice: VoiceSettings;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const FORMATS: Record<'vertical' | 'square' | 'landscape', ProjectFormat> = {
+  vertical: {width: 1080, height: 1920, fps: 30},
+  square: {width: 1080, height: 1080, fps: 30},
+  landscape: {width: 1920, height: 1080, fps: 30},
+};
+
+export const STYLE_META: Array<{
+  id: StyleId;
+  name: string;
+  tagline: string;
+  description: string;
+  status: 'ready' | 'soon';
+  swatch: {bg: string; accent: string; accent2: string; text: string};
+}> = [
+  {
+    id: 'kinetic',
+    name: 'حركي',
+    tagline: 'كلمة كلمة',
+    description: 'العنوان بيظهر كلمة كلمة بإيقاع سريع، خلفية خطوط متحركة. مناسب للإعلانات القصيرة والريلز.',
+    status: 'ready',
+    swatch: {bg: '#0b0f19', accent: '#f5c451', accent2: '#ff6b6b', text: '#ffffff'},
+  },
+  {
+    id: 'modern',
+    name: 'حديث',
+    tagline: 'كروت نظيفة',
+    description: 'كارت كبير بحواف ناعمة وتدرّج لوني، نقاط مرتبة بأرقام. مناسب للعروض وشرح المنتج.',
+    status: 'ready',
+    swatch: {bg: '#071018', accent: '#2ee6c5', accent2: '#3b82f6', text: '#ffffff'},
+  },
+  {
+    id: 'cinematic',
+    name: 'سينمائي',
+    tagline: 'إضاءة وهدوء',
+    description: 'خلفية غامقة بهالة ضوء، حركة بطيئة وخطوط رفيعة. مناسب للفيديوهات التعريفية.',
+    status: 'ready',
+    swatch: {bg: '#050509', accent: '#a78bfa', accent2: '#22d3ee', text: '#f5f5ff'},
+  },
+];
+
+export const COMING_STYLES = [
+  {id: 'retro', name: 'ريترو', note: 'قيد التنفيذ'},
+  {id: '3d', name: 'ثلاثي الأبعاد', note: 'قيد التنفيذ'},
+];
+
+export const SCENE_TYPE_META: Record<SceneType, {name: string; hint: string}> = {
+  title: {name: 'عنوان', hint: 'عنوان كبير + سطر تحتيه'},
+  feature: {name: 'ميزة', hint: 'عنوان + قائمة نقاط'},
+  stat: {name: 'رقم', hint: 'رقم كبير + شرح قصير'},
+  bullets: {name: 'نقاط', hint: 'عنوان + نقاط مرتبة'},
+  cta: {name: 'دعوة', hint: 'سطر أخير + رقم أو رابط'},
+};
+
+export const createId = (prefix = 'id'): string =>
+  `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+export const newScene = (type: SceneType = 'title'): Scene => {
+  const base: Scene = {
+    id: createId('scene'),
+    type,
+    seconds: 3,
+    title: '',
+    subtitle: '',
+    items: [],
+    bigNumber: '',
+  };
+  switch (type) {
+    case 'title':
+      return {...base, title: 'عنوان جديد', subtitle: 'سطر توضيحي'};
+    case 'feature':
+      return {...base, title: 'ليه ده مهم؟', items: ['نقطة أولى', 'نقطة تانية', 'نقطة تالتة']};
+    case 'stat':
+      return {...base, title: 'النتيجة', bigNumber: '3x'};
+    case 'bullets':
+      return {...base, title: 'التفاصيل', items: ['بند أول', 'بند تاني', 'بند تالت']};
+    case 'cta':
+      return {...base, title: 'ابدأ دلوقتي', subtitle: 'تواصل معنا'};
+  }
+};
+
+export const createProject = (overrides: Partial<Project> = {}): Project => {
+  const now = new Date().toISOString();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: createId('project'),
+    name: 'مشروع جديد',
+    idea: '',
+    language: 'ar',
+    styleId: 'kinetic',
+    format: FORMATS.vertical,
+    scenes: [newScene('title'), newScene('cta')],
+    script: null,
+    scriptSource: 'manual',
+    voice: {
+      enabled: false,
+      provider: 'none',
+      note: 'مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي.',
+    },
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+};
+
+export const sceneSeconds = (scene: Scene): number => {
+  const value = Number.isFinite(scene.seconds) ? scene.seconds : 3;
+  return Math.min(20, Math.max(0.5, value));
+};
+
+export const totalSeconds = (project: Project): number =>
+  project.scenes.reduce((sum, scene) => sum + sceneSeconds(scene), 0);
+
+export const totalFrames = (project: Project): number =>
+  Math.max(1, Math.round(totalSeconds(project) * (project.format?.fps || 30)));
+
+export const scenesFromScript = (script: Script): Scene[] =>
+  script.beats.map((beat) => {
+    const scene = newScene(beat.type);
+    return {
+      ...scene,
+      title: beat.title,
+      subtitle: beat.subtitle ?? '',
+      items: beat.items ?? [],
+      bigNumber: beat.bigNumber ?? '',
+      seconds: beat.type === 'cta' ? 2.5 : beat.type === 'feature' ? 4 : 3,
+    };
+  });
+
+type Validation = {ok: true; project: Project} | {ok: false; errors: string[]};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Strict enough to catch a broken hand-edited JSON before a render starts. */
+export const validateProject = (input: unknown): Validation => {
+  const errors: string[] = [];
+  if (!isRecord(input)) return {ok: false, errors: ['الملف مش كائن JSON صالح']};
+
+  if (typeof input.name !== 'string' || input.name.trim() === '') errors.push('name مطلوب');
+  if (typeof input.styleId !== 'string' || !STYLE_IDS.includes(input.styleId as StyleId)) {
+    errors.push(`styleId لازم يكون واحد من: ${STYLE_IDS.join(', ')}`);
+  }
+  const format = input.format;
+  if (!isRecord(format) || typeof format.width !== 'number' || typeof format.height !== 'number' || typeof format.fps !== 'number') {
+    errors.push('format لازم يحتوي width و height و fps أرقام');
+  }
+  if (!Array.isArray(input.scenes) || input.scenes.length === 0) {
+    errors.push('scenes لازم يكون مصفوفة فيها مشهد واحد على الأقل');
+  } else {
+    input.scenes.forEach((scene, index) => {
+      if (!isRecord(scene)) {
+        errors.push(`المشهد ${index + 1} مش كائن صالح`);
+        return;
+      }
+      if (typeof scene.type !== 'string' || !SCENE_TYPES.includes(scene.type as SceneType)) {
+        errors.push(`المشهد ${index + 1}: type غير معروف`);
+      }
+      if (typeof scene.seconds !== 'number' || !Number.isFinite(scene.seconds)) {
+        errors.push(`المشهد ${index + 1}: seconds لازم يكون رقم`);
+      }
+      if (typeof scene.title !== 'string') errors.push(`المشهد ${index + 1}: title لازم يكون نص`);
+      if (scene.items !== undefined && !Array.isArray(scene.items)) {
+        errors.push(`المشهد ${index + 1}: items لازم يكون مصفوفة`);
+      }
+    });
+  }
+
+  if (errors.length > 0) return {ok: false, errors};
+
+  const record = input as Record<string, unknown>;
+  const format2 = record.format as Record<string, number>;
+  const scenes = (record.scenes as Array<Record<string, unknown>>).map((scene) => ({
+    id: typeof scene.id === 'string' && scene.id ? scene.id : createId('scene'),
+    type: scene.type as SceneType,
+    seconds: typeof scene.seconds === 'number' ? scene.seconds : 3,
+    title: typeof scene.title === 'string' ? scene.title : '',
+    subtitle: typeof scene.subtitle === 'string' ? scene.subtitle : '',
+    items: Array.isArray(scene.items) ? scene.items.filter((item): item is string => typeof item === 'string') : [],
+    bigNumber: typeof scene.bigNumber === 'string' ? scene.bigNumber : '',
+  }));
+
+  return {
+    ok: true,
+    project: {
+      schemaVersion: typeof record.schemaVersion === 'number' ? record.schemaVersion : SCHEMA_VERSION,
+      id: typeof record.id === 'string' && record.id ? record.id : createId('project'),
+      name: record.name as string,
+      idea: typeof record.idea === 'string' ? record.idea : '',
+      language: record.language === 'en' ? 'en' : 'ar',
+      styleId: record.styleId as StyleId,
+      format: {width: format2.width, height: format2.height, fps: format2.fps},
+      scenes,
+      script: (record.script as Script | null) ?? null,
+      scriptSource:
+        record.scriptSource === 'gemini' || record.scriptSource === 'demo' ? record.scriptSource : 'manual',
+      voice: {
+        enabled: false,
+        provider: 'none',
+        note: typeof (record.voice as Record<string, unknown> | undefined)?.note === 'string'
+          ? ((record.voice as Record<string, unknown>).note as string)
+          : 'مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي.',
+      },
+      createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
+      updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
+    },
+  };
+};

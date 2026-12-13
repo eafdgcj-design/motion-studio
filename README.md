@@ -1,87 +1,96 @@
 # استوديو الموشن — Motion Studio
 
-مشروع [Remotion](https://www.remotion.dev/) لإنتاج فيديوهات موشن جرافيك عمودية (1080×1920) بالكود، من غير فتح أي محرر أو متصفح يدوي.
+استوديو موشن جرافيك بالعربي: تكتب الفكرة، تختار سيناريو ونمط بصري، تعدّل المشاهد، وتطلع فيديو MP4 حقيقي من محرك Remotion.
 
-الفيديو بيطلع من سطر أوامر واحد، فممكن يشتغل بعدين على سيرفر أو GitHub Actions.
+المشروع فيه حاجتين:
 
-## المتطلبات
-
-- Node.js 18 أو أحدث
-- Chrome أو Chromium مثبت على الجهاز
-- ffmpeg (Remotion بيجيبه معاه)
+1. **محرك الرندر** — Remotion + React + TypeScript، بيرندر MP4 بالكود من غير متصفح مفتوح.
+2. **تطبيق الويب** — واجهة عربية RTL بتبني المشروع وتصدّر بياناته، وبتعرض معاينة حقيقية بنفس كومبوننت الرندر.
 
 ## التشغيل
 
 ```bash
 npm install
+npm run dev        # التطبيق على http://127.0.0.1:5173
 ```
 
-معاينة تفاعلية في المتصفح (للتطوير بس):
+النسخة المبنية بتتحط في `docs/` وبتتنشر على GitHub Pages:
 
 ```bash
-npm run studio
+npm run build
 ```
 
-إنتاج الفيديو:
+## إنتاج فيديو
+
+الطريقة الأولى: من التطبيق → خطوة «التصدير» → نزّل بيانات المشروع (JSON).
+
+بعدين من الـTerminal:
 
 ```bash
-npm run render
+npm run render:project -- examples/sample-project.json
+# أو: npm run render:project -- path/to/project.json out/my-video.mp4
 ```
 
-الناتج: `out/demo.mp4` — 1080×1920، 30 إطار/ثانية، ٥ ثواني، H.264.
+الناتج MP4 (H.264) بالمقاس اللي في ملف المشروع (1080×1920 افتراضيًا).
 
-صورة واحدة (للتأكد السريع من التصميم):
+أوامر المحرك مباشرة:
 
 ```bash
-npm run still
+npm run render     # المشهد التجريبي -> out/demo.mp4
+npm run still      # صورة واحدة -> out/frame.png
+npm run studio     # Remotion Studio للتطوير
+npm run typecheck  # TypeScript
 ```
 
-الناتج: `out/frame.png`.
+## الحالة الحقيقية للنسخة دي
 
-### لو Chrome مش في المسار الافتراضي
+| الجزء | الحالة |
+| --- | --- |
+| محرك الرندر + ٣ أنماط بصرية (حركي، حديث، سينمائي) | شغال ومترندر فعليًا |
+| معاينة مباشرة في المتصفح (نفس كومبوننت الرندر) | شغال |
+| بناء المشاهد وتعديلها وتخزينها محليًا | شغال |
+| مولّد السيناريوهات (٣ اقتراحات) | **وضع تجريبي**: قوالب جاهزة في الكود، مش موديل ذكاء اصطناعي |
+| توليد بـ Gemini | الكود موجود ومستعد، محتاج مفتاح من المستخدم في الإعدادات |
+| التعليق الصوتي | **مش متصل** — مفيش استنساخ صوت ولا صوت وهمي |
+| رندر بزرار واحد من الموقع | **مش موجود** — الرندر بيتم على الجهاز بأمر واحد |
+| قاعدة بيانات / حسابات / اشتراكات | مش موجودة، المشاريع في localStorage |
 
-```bash
-npx remotion render src/index.ts Demo out/demo.mp4 --browser-executable=/usr/bin/google-chrome
-```
+## المفاتيح والأسرار
 
-### على جهاز بمعالج واحد
-
-الرندر بيستخدم عدد أنوية المعالج. لو الجهاز بطيء أو الرام قليلة، قلّل التوازي:
-
-```bash
-npx remotion render src/index.ts Demo out/demo.mp4 --concurrency=1
-```
+مفيش أي مفتاح API في الكود ولا في الريبو. مفتاح Gemini (لو المستخدم حطه) بيتخزن في متصفحه بس وقت التشغيل، وبيتبعت لـ Google وقت التوليد.
 
 ## بنية المشروع
 
 ```
 motion-studio/
 ├── src/
-│   ├── index.ts        نقطة الدخول (registerRoot)
-│   ├── Root.tsx        تعريف الـCompositions والأبعاد والمدة
-│   └── Demo.tsx        القالب التجريبي: نص عربي RTL + عناصر متحركة
-├── remotion.config.ts  إعدادات الرندر (صيغة الصور، التوازي، الاستبدال)
-├── package.json
-└── tsconfig.json
+│   ├── schema/project.ts        أنواع البيانات + التحقق + دوال المدة
+│   ├── compositions/
+│   │   ├── ProjectVideo.tsx     بيرندر المشروع كله (Sequence لكل مشهد)
+│   │   ├── styles/              الأنماط التلاتة (Kinetic / Modern / Cinematic)
+│   │   ├── theme.ts             ألوان وخطوط كل نمط
+│   │   ├── fonts.ts             تحميل خطوط عربية مضمّنة في public/fonts
+│   │   └── anim.ts              مساعدات الحركة
+│   ├── Demo.tsx                 المشهد التجريبي الأصلي
+│   ├── Root.tsx                 تسجيل الكومبوزيشن (Demo + Project)
+│   └── index.ts                 نقطة الدخول
+├── web/                         تطبيق الويب (Vite + React)
+│   ├── components/              الرئيسية، خطوات الأربعة، المشاريع، الإعدادات
+│   └── lib/                     المولّد، التخزين، التنزيل، الخطوط
+├── scripts/render-project.mjs   رندر ملف مشروع -> MP4
+├── examples/                    ملفات مشاريع جاهزة
+├── public/fonts/                Noto Sans Arabic (OFL)
+└── docs/                        النسخة المبنية لـGitHub Pages
 ```
 
-## إضافة قالب جديد
+## إضافة نمط جديد
 
-1. اعمل ملف في `src/` فيه الكومبوننت بتاعك.
-2. سجّله في `src/Root.tsx` جوّه `<Composition />` بـ`id` وأبعاد ومدة.
-3. رندر: `npx remotion render src/index.ts <id> out/<name>.mp4`
+1. اعمل كومبوننت في `src/compositions/styles/` بياخد `SceneProps` (scene, theme, durationInFrames).
+2. سجّله في `STYLE_COMPONENTS` في `ProjectVideo.tsx`.
+3. ضيف ألوانه في `THEMES` وبياناته في `STYLE_META`.
 
-كل قالب بياخد بياناته من `defaultProps`، فممكن تعمل نسخة مختلفة من نفس القالب بأرقام أو نصوص تانية من غير ما تلمس الكود.
+المشاهد بيانات (JSON) مش كود، فأي نمط بيشتغل على نفس بيانات المشروع.
 
-## ملاحظات تقنية
+## الخطوط
 
-- النص العربي محتاج خط فيه دعم عربي. الموجود في النظام هنا `Noto Sans Arabic`، والقالب بيستخدمه مع `direction: rtl`.
-- الحركة كلها محسوبة من رقم الإطار (`useCurrentFrame`) و`spring` — يعني الرندر ثابت ونفس النتيجة كل مرة.
-- مفيش أي اعتماد على متصفح مفتوح أو تسجيل دخول. الرندر بيشتغل headless بالكامل.
-
-## English quick start
-
-```bash
-npm install
-npm run render   # -> out/demo.mp4 (1080x1920, 30fps, 5s)
-```
+الخطوط العربية مضمّنة في `public/fonts` (Noto Sans Arabic، رخصة OFL) عشان الرندر يطلع بنفس الشكل على أي جهاز.

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "id": "project-mxmb4yaxio7lg",
+  "name": "فيديو جديد",
+  "idea": "إعلان لسكن طلابي في دمنهور قريب من الجامعة",
+  "language": "ar",
+  "styleId": "modern",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "scene-mxmb51bz8i0eu",
+      "type": "title",
+      "seconds": 3,
+      "title": "إعلان لسكن طلابي في دمنهور قريب من الجامعة",
+      "subtitle": "الحل اللي بتدور عليه",
+      "items": [],
+      "bigNumber": ""
+    },
+    {
+      "id": "scene-mxmb51c0hiu9m",
+      "type": "feature",
+      "seconds": 4,
+      "title": "ليه تختاره؟",
+      "subtitle": "",
+      "items": [
+        "سرعة في التنفيذ",
+        "جودة تشوفها بعينك",
+        "سعر يناسب ميزانيتك"
+      ],
+      "bigNumber": ""
+    },
+    {
+      "id": "scene-mxmb51c0j42nf",
+      "type": "stat",
+      "seconds": 3,
+      "title": "أسرع من الطريقة التقليدية",
+      "subtitle": "وقت أقل، نتيجة أوضح",
+      "items": [],
+      "bigNumber": "3x"
+    },
+    {
+      "id": "scene-mxmb51c0k8wi2",
+      "type": "cta",
+      "seconds": 2.5,
+      "title": "ابدأ دلوقتي",
+      "subtitle": "كلمنا على واتساب",
+      "items": [],
+      "bigNumber": ""
+    }
+  ],
+  "script": {
+    "kind": "commercial",
+    "title": "إعلان مباشر",
+    "logline": "يعرض المشكلة بسرعة، بعدين الحل، وبعدين دعوة واضحة.",
+    "beats": [
+      {
+        "type": "title",
+        "title": "إعلان لسكن طلابي في دمنهور قريب من الجامعة",
+        "subtitle": "الحل اللي بتدور عليه"
+      },
+      {
+        "type": "feature",
+        "title": "ليه تختاره؟",
+        "subtitle": "",
+        "items": [
+          "سرعة في التنفيذ",
+          "جودة تشوفها بعينك",
+          "سعر يناسب ميزانيتك"
+        ]
+      },
+      {
+        "type": "stat",
+        "title": "أسرع من الطريقة التقليدية",
+        "subtitle": "وقت أقل، نتيجة أوضح",
+        "bigNumber": "3x"
+      },
+      {
+        "type": "cta",
+        "title": "ابدأ دلوقتي",
+        "subtitle": "كلمنا على واتساب"
+      }
+    ]
+  },
+  "scriptSource": "demo",
+  "voice": {
+    "enabled": false,
+    "provider": "none",
+    "note": "مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي."
+  },
+  "createdAt": "2026-12-13T20:39:49.928Z",
+  "updatedAt": "2026-12-13T20:39:54.934Z"
+}

@@ -1,17 +1,31 @@
 {
   "name": "motion-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Motion Studio - Remotion video templates rendered without a browser",
+  "type": "module",
+  "description": "AI Motion Graphics Studio - Remotion engine + Arabic RTL web app",
   "scripts": {
-    "studio": "remotion studio",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --base /motion-studio/",
+    "typecheck": "tsc --noEmit",
+    "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Demo out/demo.mp4",
+    "render:project": "node scripts/render-project.mjs",
     "still": "remotion still src/index.ts Demo out/frame.png"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.549",
+    "@remotion/cli": "4.0.549",
+    "@remotion/player": "4.0.549",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "remotion": "^4.0.549"
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

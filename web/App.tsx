@@ -1,0 +1,183 @@
+import React, {useEffect, useState} from 'react';
+import type {Project} from '../src/schema/project';
+import {createProject, validateProject} from '../src/schema/project';
+import {Home} from './components/Home';
+import {Wizard} from './components/Wizard';
+import {ProjectsPage} from './components/ProjectsPage';
+import {SettingsPage} from './components/SettingsPage';
+import {deleteProject, getGeminiKey, loadProjects, saveProject, setGeminiKey} from './lib/storage';
+import {loadUiFonts} from './lib/uiFonts';
+
+export type Route = {name: 'home'} | {name: 'projects'} | {name: 'settings'} | {name: 'wizard'; step: number};
+
+export const App: React.FC = () => {
+  const [route, setRoute] = useState<Route>({name: 'home'});
+  const [projects, setProjects] = useState<Project[]>(() => loadProjects());
+  const [current, setCurrent] = useState<Project | null>(null);
+  const [apiKey, setApiKey] = useState<string>(() => getGeminiKey());
+  const [toast, setToast] = useState<string>('');
+
+  useEffect(() => {
+    void loadUiFonts();
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const startProject = (): void => {
+    const project = createProject({name: 'فيديو جديد'});
+    setCurrent(project);
+    setProjects(saveProject(project));
+    setRoute({name: 'wizard', step: 0});
+  };
+
+  const openProject = (id: string): void => {
+    const found = projects.find((project) => project.id === id);
+    if (!found) return;
+    setCurrent(found);
+    setRoute({name: 'wizard', step: 0});
+  };
+
+  const update = (updater: (project: Project) => Project): void => {
+    if (!current) return;
+    const next = {...updater(current), updatedAt: new Date().toISOString()};
+    setCurrent(next);
+    setProjects(saveProject(next));
+  };
+
+  const duplicate = (id: string): void => {
+    const found = projects.find((project) => project.id === id);
+    if (!found) return;
+    const copy = createProject({
+      ...found,
+      id: createProject().id,
+      name: `${found.name} — نسخة`,
+      createdAt: new Date().toISOString(),
+    });
+    setProjects(saveProject(copy));
+    setToast('اتعملت نسخة من المشروع');
+  };
+
+  const remove = (id: string): void => {
+    setProjects(deleteProject(id));
+    if (current?.id === id) {
+      setCurrent(null);
+      setRoute({name: 'projects'});
+    }
+    setToast('اتمسح المشروع');
+  };
+
+  const importProject = (file: File): void => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = validateProject(JSON.parse(String(reader.result)) as unknown);
+        if (!parsed.ok) {
+          setToast(`الملف مش صالح: ${parsed.errors[0]}`);
+          return;
+        }
+        const imported = {...parsed.project, id: createProject().id, updatedAt: new Date().toISOString()};
+        setProjects(saveProject(imported));
+        setToast('اتضاف المشروع');
+      } catch {
+        setToast('الملف مش JSON صالح');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const saveKey = (key: string): void => {
+    setGeminiKey(key);
+    setApiKey(key.trim());
+    setToast(key.trim() ? 'اتحفظ المفتاح على الجهاز ده بس' : 'اتمسح المفتاح');
+  };
+
+  const navTo = (name: 'home' | 'projects' | 'settings'): void => setRoute({name} as Route);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="brand" onClick={() => navTo('home')} type="button">
+          <span className="brand-mark">M</span>
+          استوديو الموشن
+        </button>
+        <nav className="nav">
+          <button className={route.name === 'home' ? 'active' : ''} onClick={() => navTo('home')} type="button">
+            الرئيسية
+          </button>
+          <button className={route.name === 'projects' ? 'active' : ''} onClick={() => navTo('projects')} type="button">
+            المشاريع
+          </button>
+          <button className={route.name === 'settings' ? 'active' : ''} onClick={() => navTo('settings')} type="button">
+            الإعدادات
+          </button>
+        </nav>
+      </header>
+
+      <main className="container">
+        {route.name === 'home' ? (
+          <Home
+            projects={projects}
+            onNew={startProject}
+            onOpen={openProject}
+            onProjects={() => navTo('projects')}
+            onSettings={() => navTo('settings')}
+          />
+        ) : null}
+
+        {route.name === 'wizard' && current ? (
+          <Wizard
+            project={current}
+            update={update}
+            step={route.step}
+            setStep={(step) => setRoute({name: 'wizard', step})}
+            onExit={() => navTo('home')}
+            apiKey={apiKey}
+            onOpenSettings={() => navTo('settings')}
+          />
+        ) : null}
+
+        {route.name === 'projects' ? (
+          <ProjectsPage
+            projects={projects}
+            onNew={startProject}
+            onOpen={openProject}
+            onDuplicate={duplicate}
+            onDelete={remove}
+            onImport={importProject}
+          />
+        ) : null}
+
+        {route.name === 'settings' ? (
+          <SettingsPage apiKey={apiKey} onSave={saveKey} projectsCount={projects.length} />
+        ) : null}
+      </main>
+
+      <footer className="footer">
+        استوديو الموشن · محرك رندر Remotion · كل حاجة بتتحفظ على الجهاز ده
+      </footer>
+
+      {toast ? (
+        <div
+          style={{
+            position: 'fixed',
+            insetInlineStart: 20,
+            bottom: 20,
+            background: '#0f1728',
+            border: '1px solid var(--line)',
+            borderRadius: 14,
+            padding: '12px 18px',
+            zIndex: 50,
+            boxShadow: '0 18px 40px rgba(0,0,0,0.45)',
+            fontSize: 14,
+          }}
+        >
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  );
+};
