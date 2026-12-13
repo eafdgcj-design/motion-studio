@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 import {useEnter, useProgress, useScale} from '../anim';
 import type {SceneProps} from './types';
 import type {Theme} from '../theme';
@@ -125,6 +125,41 @@ export const ModernScene: React.FC<SceneProps> = ({scene, theme}) => {
   const scale = useScale();
   const drift = useProgress();
   const enter = useEnter(6, 200, 0.7);
+
+  if (scene.type === 'image') {
+    const zoom = 1.02 + drift * 0.06;
+    return (
+      <AbsoluteFill style={{backgroundColor: theme.bg, direction: 'rtl'}}>
+        <Background theme={theme} />
+        <AbsoluteFill style={{padding: `${110 * scale}px ${54 * scale}px`, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+          <div
+            style={{
+              width: '100%',
+              borderRadius: 48 * scale,
+              overflow: 'hidden',
+              border: `2px solid ${theme.cardBorder}`,
+              boxShadow: `0 ${36 * scale}px ${110 * scale}px rgba(0,0,0,0.55)`,
+              opacity: enter,
+              transform: `translateY(${(1 - enter) * 40 * scale}px)`,
+              background: '#000',
+            }}
+          >
+            {scene.imageUrl ? (
+              <Img src={scene.imageUrl} style={{width: '100%', height: 980 * scale, objectFit: 'cover', transform: `scale(${zoom})`}} />
+            ) : (
+              <div style={{width: '100%', height: 980 * scale, background: 'rgba(255,255,255,0.04)'}} />
+            )}
+            <div style={{padding: `${40 * scale}px ${44 * scale}px`, background: theme.cardBg}}>
+              <div style={{fontFamily: theme.displayFont, fontSize: 56 * scale, fontWeight: 900, color: theme.text}}>{scene.title}</div>
+              {scene.subtitle ? (
+                <div style={{marginTop: 12 * scale, fontFamily: theme.bodyFont, fontSize: 34 * scale, color: theme.muted}}>{scene.subtitle}</div>
+              ) : null}
+            </div>
+          </div>
+        </AbsoluteFill>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{backgroundColor: theme.bg, direction: 'rtl'}}>

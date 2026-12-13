@@ -9,7 +9,7 @@ export const SCHEMA_VERSION = 1;
 export const STYLE_IDS = ['kinetic', 'modern', 'cinematic'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-export const SCENE_TYPES = ['title', 'feature', 'stat', 'bullets', 'cta'] as const;
+export const SCENE_TYPES = ['title', 'image', 'feature', 'stat', 'bullets', 'cta'] as const;
 export type SceneType = (typeof SCENE_TYPES)[number];
 
 export type Scene = {
@@ -20,6 +20,8 @@ export type Scene = {
   subtitle: string;
   items: string[];
   bigNumber: string;
+  /** Photo for an image scene: an https URL or a data URL baked into the project. */
+  imageUrl?: string;
 };
 
 export type ScriptKind = 'commercial' | 'story' | 'creative';
@@ -115,6 +117,7 @@ export const COMING_STYLES = [
 
 export const SCENE_TYPE_META: Record<SceneType, {name: string; hint: string}> = {
   title: {name: 'عنوان', hint: 'عنوان كبير + سطر تحتيه'},
+  image: {name: 'صورة', hint: 'صورة كاملة + تعليق قصير'},
   feature: {name: 'ميزة', hint: 'عنوان + قائمة نقاط'},
   stat: {name: 'رقم', hint: 'رقم كبير + شرح قصير'},
   bullets: {name: 'نقاط', hint: 'عنوان + نقاط مرتبة'},
@@ -137,6 +140,8 @@ export const newScene = (type: SceneType = 'title'): Scene => {
   switch (type) {
     case 'title':
       return {...base, title: 'عنوان جديد', subtitle: 'سطر توضيحي'};
+    case 'image':
+      return {...base, seconds: 4, title: 'تعليق على الصورة', subtitle: '', imageUrl: ''};
     case 'feature':
       return {...base, title: 'ليه ده مهم؟', items: ['نقطة أولى', 'نقطة تانية', 'نقطة تالتة']};
     case 'stat':
@@ -247,6 +252,7 @@ export const validateProject = (input: unknown): Validation => {
     subtitle: typeof scene.subtitle === 'string' ? scene.subtitle : '',
     items: Array.isArray(scene.items) ? scene.items.filter((item): item is string => typeof item === 'string') : [],
     bigNumber: typeof scene.bigNumber === 'string' ? scene.bigNumber : '',
+    imageUrl: typeof scene.imageUrl === 'string' ? scene.imageUrl : '',
   }));
 
   return {

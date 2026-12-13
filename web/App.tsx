@@ -21,6 +21,32 @@ export const App: React.FC = () => {
     void loadUiFonts();
   }, []);
 
+  // Share link: /?project=examples/x.json opens that project straight away.
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('project');
+    if (!param) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(param, {cache: 'no-store'});
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = validateProject((await response.json()) as unknown);
+        if (!parsed.ok) throw new Error(parsed.errors[0]);
+        if (cancelled) return;
+        const opened = {...parsed.project, id: createProject().id, updatedAt: new Date().toISOString()};
+        setProjects(saveProject(opened));
+        setCurrent(opened);
+        setRoute({name: 'wizard', step: 0});
+        setToast('اتفتح المشروع من اللينك');
+      } catch {
+        if (!cancelled) setToast('مش قادر أفتح المشروع من اللينك');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 3200);

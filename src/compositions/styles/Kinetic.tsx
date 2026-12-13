@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 import {splitWords, useEnter, useProgress, useScale} from '../anim';
 import type {SceneProps} from './types';
 import type {Theme} from '../theme';
@@ -167,6 +167,58 @@ export const KineticScene: React.FC<SceneProps> = ({scene, theme}) => {
   const drift = useProgress();
   const enter = useEnter(0, 200, 0.7);
   const numberProgress = useEnter(2, 170, 0.5);
+
+  if (scene.type === 'image') {
+    const zoom = 1.06 + drift * 0.08;
+    return (
+      <AbsoluteFill style={{backgroundColor: '#000', direction: 'rtl'}}>
+        {scene.imageUrl ? (
+          <Img
+            src={scene.imageUrl}
+            style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})`}}
+          />
+        ) : null}
+        <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0.9) 100%)'}} />
+        <div
+          style={{
+            position: 'absolute',
+            insetInline: 70 * scale,
+            bottom: 200 * scale,
+            textAlign: 'right',
+            opacity: enter,
+            transform: `translateY(${(1 - enter) * 40 * scale}px)`,
+          }}
+        >
+          <div
+            style={{
+              fontFamily: theme.displayFont,
+              fontSize: 74 * scale,
+              fontWeight: 900,
+              color: '#ffffff',
+              lineHeight: 1.35,
+              textShadow: '0 6px 30px rgba(0,0,0,0.6)',
+            }}
+          >
+            {scene.title}
+          </div>
+          {scene.subtitle ? (
+            <div style={{marginTop: 18 * scale, fontFamily: theme.bodyFont, fontSize: 40 * scale, color: 'rgba(255,255,255,0.82)'}}>
+              {scene.subtitle}
+            </div>
+          ) : null}
+          <div
+            style={{
+              marginTop: 24 * scale,
+              height: 8 * scale,
+              width: 160 * scale * enter,
+              borderRadius: 8,
+              background: `linear-gradient(90deg, ${theme.accent}, ${theme.accent2})`,
+            }}
+          />
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   const content = () => {
     switch (scene.type) {

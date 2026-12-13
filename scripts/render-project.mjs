@@ -15,7 +15,7 @@ import os from 'node:os';
 import process from 'node:process';
 
 const STYLE_IDS = ['kinetic', 'modern', 'cinematic'];
-const SCENE_TYPES = ['title', 'feature', 'stat', 'bullets', 'cta'];
+const SCENE_TYPES = ['title', 'image', 'feature', 'stat', 'bullets', 'cta'];
 
 const [, , inputArg, outputArg] = process.argv;
 

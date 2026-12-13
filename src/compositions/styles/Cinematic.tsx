@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 import {useEnter, useProgress, useScale} from '../anim';
 import type {SceneProps} from './types';
 import type {Theme} from '../theme';
@@ -73,6 +73,29 @@ export const CinematicScene: React.FC<SceneProps> = ({scene, theme}) => {
   const progress = useProgress();
   const enter = useEnter(4, 240, 1.1);
   const zoom = 1.04 + progress * 0.05;
+
+  if (scene.type === 'image') {
+    return (
+      <AbsoluteFill style={{backgroundColor: '#000', direction: 'rtl'}}>
+        {scene.imageUrl ? (
+          <Img
+            src={scene.imageUrl}
+            style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${1.03 + progress * 0.07})`}}
+          />
+        ) : null}
+        <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 40%, rgba(0,0,0,0.85) 100%)'}} />
+        <div style={{position: 'absolute', insetInline: 80 * scale, bottom: 190 * scale, textAlign: 'center', opacity: enter}}>
+          <div style={{fontFamily: theme.bodyFont, fontSize: 58 * scale, fontWeight: 700, color: '#ffffff', lineHeight: 1.45, textShadow: '0 4px 24px rgba(0,0,0,0.7)'}}>
+            {scene.title}
+          </div>
+          {scene.subtitle ? (
+            <div style={{marginTop: 14 * scale, fontFamily: theme.bodyFont, fontSize: 34 * scale, color: 'rgba(255,255,255,0.75)'}}>{scene.subtitle}</div>
+          ) : null}
+        </div>
+        <Letterbox scale={scale} />
+      </AbsoluteFill>
+    );
+  }
 
   const body = () => {
     switch (scene.type) {

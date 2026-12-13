@@ -1,6 +1,7 @@
 import React from 'react';
 import type {Project, Scene, SceneType} from '../../../src/schema/project';
 import {SCENE_TYPE_META, SCENE_TYPES, newScene, sceneSeconds} from '../../../src/schema/project';
+import {fileToDataUrl} from '../../lib/image';
 import {Badge, Button, Card, Field, SectionTitle} from '../ui';
 
 type Props = {
@@ -43,6 +44,49 @@ const SceneEditor: React.FC<{
           onChange={(event) => onChange({subtitle: event.target.value})}
         />
       </Field>
+      {scene.type === 'image' ? (
+        <div className="full">
+          <Field label="الصورة" hint="ارفع صورة من جهازك (بتتصغر تلقائيًا) أو حط رابط صورة">
+            <div className="row" style={{gap: 8}}>
+              <input
+                className="input"
+                dir="ltr"
+                placeholder="https://…"
+                value={scene.imageUrl?.startsWith('data:') ? '' : scene.imageUrl ?? ''}
+                onChange={(event) => onChange({imageUrl: event.target.value})}
+                style={{flex: 1, minWidth: 160}}
+              />
+              <label className="btn secondary small" style={{cursor: 'pointer', margin: 0}}>
+                ارفع صورة
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{display: 'none'}}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    void fileToDataUrl(file).then((dataUrl) => onChange({imageUrl: dataUrl}));
+                    event.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+          </Field>
+          {scene.imageUrl ? (
+            <div style={{marginTop: 10, display: 'flex', gap: 10, alignItems: 'center'}}>
+              <img
+                src={scene.imageUrl}
+                alt="معاينة"
+                style={{width: 74, height: 98, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)'}}
+              />
+              <span className="small">{scene.imageUrl.startsWith('data:') ? 'صورة مرفوعة ومضمنة في المشروع' : 'صورة من رابط'}</span>
+              <Button variant="ghost" small onClick={() => onChange({imageUrl: ''})}>
+                شيل
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {scene.type === 'stat' ? (
         <Field label="الرقم الكبير">
           <input
