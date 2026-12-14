@@ -14,7 +14,7 @@ export const maybeAutoRender = async (project: Project): Promise<void> => {
   const auto = params.get('autorender');
   if (!auto) return;
   const save = params.get('autosave');
-  const scale = auto === '1080' ? 1 : 2 / 3;
+  const scale = auto === '1080' ? 1 : auto === '720' ? 2 / 3 : Math.min(1, Math.max(0.2, Number(auto) || 2 / 3));
 
   const found = await detectRenderFormat(project.format.width, project.format.height, scale);
   if (!found.ok) {
