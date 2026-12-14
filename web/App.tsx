@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import type {Project} from '../src/schema/project';
 import {createProject, validateProject} from '../src/schema/project';
 import {Home} from './components/Home';
@@ -7,6 +7,7 @@ import {ProjectsPage} from './components/ProjectsPage';
 import {SettingsPage} from './components/SettingsPage';
 import {deleteProject, getGeminiKey, loadProjects, saveProject, setGeminiKey} from './lib/storage';
 import {loadUiFonts} from './lib/uiFonts';
+import {maybeAutoRender} from './lib/autorender';
 
 export type Route = {name: 'home'} | {name: 'projects'} | {name: 'settings'} | {name: 'wizard'; step: number};
 
@@ -20,6 +21,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     void loadUiFonts();
   }, []);
+
+  // Automated browser check hook: only runs when ?autorender= is in the URL.
+  const autoRenderStarted = useRef(false);
+  useEffect(() => {
+    if (!current || autoRenderStarted.current) return;
+    if (!new URLSearchParams(window.location.search).get('autorender')) return;
+    autoRenderStarted.current = true;
+    void maybeAutoRender(current);
+  }, [current]);
 
   // Share link: /?project=examples/x.json opens that project straight away.
   useEffect(() => {

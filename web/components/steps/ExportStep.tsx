@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import type {Project} from '../../../src/schema/project';
 import {STYLE_META, totalFrames, totalSeconds} from '../../../src/schema/project';
 import {downloadJson, projectFileName} from '../../lib/download';
+import {RenderCard} from '../RenderCard';
 import {Badge, Button, Card, SectionTitle} from '../ui';
 
 type Props = {
@@ -26,6 +27,8 @@ export const ExportStep: React.FC<Props> = ({project}) => {
 
   return (
     <div className="stack">
+      <RenderCard project={project} />
+
       <Card>
         <SectionTitle
           title="الملخص"
@@ -91,9 +94,9 @@ export const ExportStep: React.FC<Props> = ({project}) => {
 
       <Card>
         <SectionTitle
-          title="الرندر"
-          subtitle="المتصفح بيبني المشروع وبيصدّر بياناته، والرندر بيتم على جهازك بأمر واحد."
-          badge={<Badge tone="demo">رندر محلي</Badge>}
+          title="الرندر على جهاز كمبيوتر"
+          subtitle="نفس المشروع تقدر ترمّزه بأمر واحد على أي جهاز فيه Node — الفيديو بيطلع بنفس الكومبوننت اللي في المعاينة."
+          badge={<Badge tone="demo">اختياري</Badge>}
         />
         <div className="row">
           <Button variant="primary" onClick={() => downloadJson(fileName, project)}>
