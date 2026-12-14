@@ -9,8 +9,9 @@ import {KineticShowcase} from './showcase/KineticShowcase';
 import {DocumentaryShowcase} from './showcase/DocumentaryShowcase';
 import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
-import type {ShowcaseFormat} from './showcase/registry';
 import {StyleAudio} from './showcase/styleAudio';
+import {SceneView} from './scenes/SceneKit';
+import {skinFor} from './scenes/skins';
 
 /**
  * فيديو المشروع بالأنماط الستة الحقيقية.
@@ -35,27 +36,19 @@ export const STYLED_STYLE_IDS = Object.keys(STYLED) as StyleId[];
 
 export const isStyledStyle = (styleId: StyleId): boolean => Boolean(STYLED[styleId]);
 
-export const styledFormat = (project: Project): ShowcaseFormat =>
-  project.format.height > project.format.width ? 'vertical' : 'landscape';
-
 export const StyledVideo: React.FC<{project: Project}> = ({project}) => {
   const Component = STYLED[project.styleId];
-  if (!Component) return <ProjectVideo project={project} />;
+  const skin = skinFor(project.styleId);
+  if (!Component || !skin) return <ProjectVideo project={project} />;
 
   const fps = project.format?.fps || 30;
-  const format = styledFormat(project);
   let cursor = 0;
   const sequences = project.scenes.map((scene) => {
     const frames = Math.max(1, Math.round(sceneSeconds(scene) * fps));
     const node = (
       <Sequence key={scene.id} from={cursor} durationInFrames={frames} name={scene.title || scene.type}>
-        <Component
-          format={format}
-          scene={scene}
-          durationSeconds={sceneSeconds(scene)}
-          showStyleName={false}
-          showCursor={false}
-        />
+        {/* تصميم حسب نوع المشهد، جوّه جلد النمط المختار (نفس ألوانه وخطوطه). */}
+        <SceneView scene={scene} skin={skin} />
         <StyleAudio
           styleId={project.styleId}
           timeScale={sceneSeconds(scene) / 18}

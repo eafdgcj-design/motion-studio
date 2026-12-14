@@ -211,7 +211,7 @@ export const newScene = (type: SceneType = 'title'): Scene => {
   const base: Scene = {
     id: createId('scene'),
     type,
-    seconds: 3,
+    seconds: 4.5,
     title: '',
     subtitle: '',
     items: [],
@@ -277,7 +277,7 @@ export const scenesFromScript = (script: Script): Scene[] =>
       subtitle: beat.subtitle ?? '',
       items: beat.items ?? [],
       bigNumber: beat.bigNumber ?? '',
-      seconds: beat.type === 'cta' ? 2.5 : beat.type === 'feature' ? 4 : 3,
+      seconds: beat.type === 'cta' ? 4 : beat.type === 'feature' || beat.type === 'title' ? 5 : 4.5,
     };
   });
 

@@ -44,15 +44,14 @@ const SceneEditor: React.FC<{
           onChange={(event) => onChange({subtitle: event.target.value})}
         />
       </Field>
-      {scene.type === 'image' ? (
-        <div className="full">
-          <Field label="الصورة" hint="ارفع صورة من جهازك (بتتصغر تلقائيًا) أو حط رابط صورة">
+      <div className="full">
+          <Field label="صورة / سكرين شوت (اختياري)" hint="ارفع صورة من جهازك (بتتصغر تلقائيًا) أو حط رابط صورة — بتظهر في المشهد بدل الأيقونة">
             <div className="row" style={{gap: 8}}>
               <input
                 className="input"
                 dir="ltr"
                 placeholder="https://…"
-                value={scene.imageUrl?.startsWith('data:') ? '' : scene.imageUrl ?? ''}
+                value={scene.imageUrl?.startsWith('data:') ? '' : (scene.imageUrl ?? '')}
                 onChange={(event) => onChange({imageUrl: event.target.value})}
                 style={{flex: 1, minWidth: 160}}
               />
@@ -85,8 +84,7 @@ const SceneEditor: React.FC<{
               </Button>
             </div>
           ) : null}
-        </div>
-      ) : null}
+      </div>
       {scene.type === 'stat' ? (
         <Field label="الرقم الكبير">
           <input
