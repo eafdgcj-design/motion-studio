@@ -7,7 +7,13 @@ import type {Script, ScriptBeat, ScriptKind, SceneType} from '../../src/schema/p
  * it is a public URL that refuses to work without the key stored on the server.
  * When it is empty the studio stays in Demo Mode, and says so in the UI.
  */
-export const GEMINI_ENDPOINT: string = (import.meta.env.VITE_GEMINI_ENDPOINT as string | undefined) ?? '';
+// A public URL, not a secret: the key stays in the Edge Function's secrets.
+// It is the default on purpose so any rebuild of docs/ keeps the live site
+// connected; VITE_GEMINI_ENDPOINT can still point somewhere else at build time.
+const DEFAULT_ENDPOINT = 'https://wdphdezkayebdmmujivb.supabase.co/functions/v1/motion-generate';
+
+export const GEMINI_ENDPOINT: string =
+  ((import.meta.env.VITE_GEMINI_ENDPOINT as string | undefined) ?? '').trim() || DEFAULT_ENDPOINT;
 
 export const isGeminiConfigured = (): boolean => GEMINI_ENDPOINT.trim().length > 0;
 
