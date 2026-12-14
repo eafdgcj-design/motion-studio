@@ -75,6 +75,8 @@ export type Project = {
   scenes: Scene[];
   script: Script | null;
   scriptSource: 'demo' | 'gemini' | 'manual';
+  /** المدة اللي المستخدم اختارها في خطوة الفكرة (١٥/٣٠/٤٥ ثانية). */
+  targetSeconds?: number;
   voice: VoiceSettings;
   createdAt: string;
   updatedAt: string;

@@ -1,19 +1,14 @@
 import React from 'react';
 import type {Project} from '../../src/schema/project';
-import {STYLE_META, totalFrames, totalSeconds} from '../../src/schema/project';
+import {MUTQIN_STYLES, STYLE_META, totalSeconds} from '../../src/schema/project';
 import {Preview} from './Preview';
-import {Badge, Button, Card} from './ui';
+import {Button, Card} from './ui';
 import {IdeaStep} from './steps/IdeaStep';
 import {StyleStep} from './steps/StyleStep';
 import {ScenesStep} from './steps/ScenesStep';
 import {ExportStep} from './steps/ExportStep';
 
-const STEPS = [
-  {title: 'الفكرة', hint: 'اكتب فكرتك واختار سيناريو'},
-  {title: 'النمط', hint: 'اختار الشكل البصري'},
-  {title: 'المشاهد', hint: 'عدّل النصوص والتوقيت'},
-  {title: 'التصدير', hint: 'نزّل المشروع واعمل الرندر'},
-];
+const STEPS = [{title: 'الفكرة'}, {title: 'الشكل والمقاس'}, {title: 'المشاهد'}, {title: 'التصدير'}];
 
 type Props = {
   project: Project;
@@ -26,7 +21,8 @@ type Props = {
 };
 
 export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit, apiKey, onOpenSettings}) => {
-  const style = STYLE_META.find((item) => item.id === project.styleId);
+  const style =
+    MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
   const next = (): void => setStep(Math.min(STEPS.length - 1, step + 1));
   const prev = (): void => setStep(Math.max(0, step - 1));
 
@@ -38,16 +34,12 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
         </Button>
         <input
           className="input"
-          style={{maxWidth: 320}}
+          style={{maxWidth: 260}}
           value={project.name}
           onChange={(event) => update((current) => ({...current, name: event.target.value}))}
           aria-label="اسم المشروع"
         />
-        <span className="small">
-          {project.scenes.length} مشاهد · {totalSeconds(project).toFixed(1)} ثانية · {totalFrames(project)} إطار
-        </span>
         <div className="spacer" />
-        <Badge tone="ready">بيتحفظ تلقائي</Badge>
       </div>
 
       <div className="steps">
@@ -57,7 +49,6 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
             type="button"
             className={`step-pill ${index === step ? 'active' : ''} ${index < step ? 'done' : ''}`}
             onClick={() => setStep(index)}
-            title={item.hint}
           >
             <span className="num">{index + 1}</span>
             {item.title}
@@ -87,18 +78,10 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
         <aside className="preview-panel">
           <Card style={{padding: 14}}>
             <Preview project={project} autoPlay />
-            <div className="row between" style={{marginTop: 12}}>
-              <span className="small">
-                {style?.name ?? project.styleId} ·{' '}
-                <span dir="ltr">
-                  {project.format.width}×{project.format.height}
-                </span>
-              </span>
-              <span className="small">{totalSeconds(project).toFixed(1)}s</span>
+            <div className="row between" style={{marginTop: 10}}>
+              <span className="small">{style?.name ?? project.styleId}</span>
+              <span className="small">{totalSeconds(project).toFixed(1)} ث</span>
             </div>
-            <p className="small" style={{marginTop: 8}}>
-              المعاينة دي نفس الكومبوننت اللي بيتعمل بيه الرندر، فالفيديو النهائي بيطلع زيها.
-            </p>
           </Card>
         </aside>
       </div>

@@ -34,7 +34,7 @@ const makeSizes = (project: Project): SizeOption[] => {
 
 type Stage = 'checking' | 'idle' | 'rendering' | 'done' | 'error';
 
-export const RenderCard: React.FC<{project: Project}> = ({project}) => {
+export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({project, forcedScale}) => {
   const sizes = makeSizes(project);
   const [sizeId, setSizeId] = useState<SizeOption['id']>(() =>
     typeof window !== 'undefined' && window.innerWidth < 820 ? 'small' : 'full',
@@ -48,7 +48,9 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
   const abortRef = useRef<AbortController | null>(null);
   const startedAtRef = useRef(0);
 
-  const size = sizes.find((item) => item.id === sizeId) ?? sizes[0];
+  const size = forcedScale
+    ? {id: 'forced' as const, label: '', hint: '', scale: forcedScale}
+    : (sizes.find((item) => item.id === sizeId) ?? sizes[0]);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +144,7 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
       />
 
       <div className="stack" style={{gap: 12}}>
+        {forcedScale ? null : (
         <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
           {sizes.map((option) => (
             <Button
@@ -155,6 +158,7 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
             </Button>
           ))}
         </div>
+        )}
 
         <div className="small">
           {totalSeconds(project).toFixed(1)} ثانية · {frames} إطار · مؤثرات صوتية مع الحركة
@@ -192,7 +196,7 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
         ) : (
           <div className="row">
             <Button variant="primary" onClick={() => void start()} disabled={!check?.ok || stage === 'checking'}>
-              {stage === 'done' ? 'اعمل نسخة تانية' : 'ابدأ الرندر'}
+              {stage === 'done' ? 'اعمل نسخة تانية' : 'إنتاج الفيديو الآن'}
             </Button>
             {stage === 'checking' ? <span className="small">بنتأكد إن المتصفح يقدر يرمّز فيديو…</span> : null}
           </div>
