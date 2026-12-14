@@ -37,6 +37,14 @@ export const App: React.FC = () => {
     void maybeAutoRender(current);
   }, [current]);
 
+  // Deep link: /?route=styles opens the style gallery directly.
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('route');
+    if (param === 'styles' || param === 'projects' || param === 'settings') {
+      setRoute({name: param});
+    }
+  }, []);
+
   // Share link: /?project=examples/x.json opens that project straight away.
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('project');
