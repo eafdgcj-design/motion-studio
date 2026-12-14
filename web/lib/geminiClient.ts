@@ -1,0 +1,87 @@
+import type {Script, ScriptBeat, ScriptKind, SceneType} from '../../src/schema/project';
+
+/**
+ * Client for the Supabase Edge Function that talks to Gemini.
+ *
+ * The endpoint is set at build time (VITE_GEMINI_ENDPOINT) and is not a secret:
+ * it is a public URL that refuses to work without the key stored on the server.
+ * When it is empty the studio stays in Demo Mode, and says so in the UI.
+ */
+export const GEMINI_ENDPOINT: string = (import.meta.env.VITE_GEMINI_ENDPOINT as string | undefined) ?? '';
+
+export const isGeminiConfigured = (): boolean => GEMINI_ENDPOINT.trim().length > 0;
+
+export type GeminiResult =
+  | {ok: true; scripts: Script[]; model: string}
+  | {ok: false; code: string; message: string};
+
+const KINDS: ScriptKind[] = ['commercial', 'story', 'creative'];
+const SCENE_TYPES: SceneType[] = ['title', 'feature', 'stat', 'bullets', 'cta'];
+
+const toScripts = (raw: unknown): Script[] => {
+  if (!Array.isArray(raw)) return [];
+  const scripts: Script[] = [];
+  for (const item of raw) {
+    const entry = item as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown};
+    const beats: ScriptBeat[] = Array.isArray(entry.beats)
+      ? entry.beats
+          .map((beat) => {
+            const b = beat as {type?: unknown; title?: unknown; subtitle?: unknown; items?: unknown; bigNumber?: unknown};
+            const type = SCENE_TYPES.includes(b.type as SceneType) ? (b.type as SceneType) : 'feature';
+            const title = typeof b.title === 'string' ? b.title.trim() : '';
+            const items = Array.isArray(b.items)
+              ? b.items.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 4)
+              : [];
+            return {
+              type,
+              title,
+              subtitle: typeof b.subtitle === 'string' ? b.subtitle.trim() : '',
+              items,
+              bigNumber: typeof b.bigNumber === 'string' ? b.bigNumber : '',
+            };
+          })
+          .filter((beat) => beat.title.length > 0)
+      : [];
+    if (beats.length === 0) continue;
+    const kind = KINDS.includes(entry.kind as ScriptKind) ? (entry.kind as ScriptKind) : 'commercial';
+    scripts.push({
+      kind,
+      title: typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : 'سيناريو',
+      logline: typeof entry.logline === 'string' ? entry.logline.trim() : '',
+      beats,
+    });
+  }
+  return scripts;
+};
+
+export const generateWithGemini = async (idea: string, signal?: AbortSignal): Promise<GeminiResult> => {
+  if (!isGeminiConfigured()) {
+    return {ok: false, code: 'not_configured', message: 'الدالة لسه متظبطتش، فبنستخدم الوضع التجريبي.'};
+  }
+  try {
+    const response = await fetch(GEMINI_ENDPOINT, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({idea}),
+      signal,
+    });
+    const data = (await response.json().catch(() => null)) as
+      | {scripts?: unknown; model?: string; error?: {code?: string; message?: string}}
+      | null;
+    if (!response.ok || !data) {
+      return {
+        ok: false,
+        code: data?.error?.code ?? `http_${response.status}`,
+        message: data?.error?.message ?? `الدالة رجعت خطأ (${response.status}).`,
+      };
+    }
+    const scripts = toScripts(data.scripts);
+    if (scripts.length === 0) {
+      return {ok: false, code: 'bad_output', message: 'رد الموديل مش مفهوم، جرب تاني.'};
+    }
+    return {ok: true, scripts, model: data.model ?? 'gemini'};
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {ok: false, code: 'network', message: `مش قادر أوصل للدالة: ${message}`};
+  }
+};
