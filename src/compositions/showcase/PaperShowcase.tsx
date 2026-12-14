@@ -243,13 +243,25 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               direction: 'rtl',
+              textAlign: 'center',
               fontFamily: "'IBM Plex Sans Arabic', sans-serif",
               fontWeight: 700,
-              fontSize: Math.round(layout.title.h * 0.42),
+              fontSize: Math.round(
+                Math.max(
+                  18,
+                  Math.min(
+                    layout.title.h * 0.42,
+                    (layout.title.w * 0.86) / (Math.max(6, [...copy.title].length) * 0.5),
+                  ),
+                ),
+              ),
               color: PAPER.palette.ink,
               letterSpacing: '-0.01em',
-              paddingInline: layout.title.w * 0.06,
-              lineHeight: 1.1,
+              paddingInline: layout.title.w * 0.05,
+              lineHeight: 1.18,
+              whiteSpace: 'normal',
+              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
             }}
           >
             {copy.title}

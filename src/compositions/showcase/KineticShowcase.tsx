@@ -131,9 +131,9 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
   const whisperBottom = vertical ? H - (baseline - heroSize * 1.12) : H - baseline;
   const whisperRight = vertical ? margin : W - (heroRight - heroWidth * 0.98);
   const lessonBottom = vertical
-    ? H - (baseline - heroSize * 1.12 - whisperSize * 1.2)
+    ? H - (baseline - heroSize * 1.3 - whisperSize * 1.2)
     : H - baseline - lessonSize * 1.35;
-  const accentBottom = vertical ? H - (baseline + silenceSize * 1.3) : H - baseline - silenceSize * 0.02;
+  const accentBottom = vertical ? H - (baseline + silenceSize * 1.95) : H - baseline - silenceSize * 0.02;
 
   return (
     <AbsoluteFill style={{backgroundColor: KINETIC.palette.bg, overflow: 'hidden', direction: 'rtl'}}>
