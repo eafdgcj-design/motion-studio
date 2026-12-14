@@ -6,7 +6,17 @@
 
 export const SCHEMA_VERSION = 1;
 
-export const STYLE_IDS = ['kinetic', 'modern', 'cinematic'] as const;
+export const STYLE_IDS = [
+  'kinetic',
+  'modern',
+  'cinematic',
+  'bento',
+  'paper',
+  'typo',
+  'map',
+  'glass',
+  'doodle',
+] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 export const SCENE_TYPES = ['title', 'image', 'feature', 'stat', 'bullets', 'cta'] as const;
@@ -112,8 +122,78 @@ export const STYLE_META: Array<{
 
 export const COMING_STYLES = [
   {id: 'retro', name: 'ريترو', note: 'قيد التنفيذ'},
-  {id: '3d', name: 'ثلاثي الأبعاد', note: 'قيد التنفيذ'},
 ];
+
+/** أنماط «متقن» الستة — كل واحد مشهد عرض ١٨ ثانية ونسخة مشهد للويزارد. */
+export const MUTQIN_STYLES: Array<{
+  id: StyleId;
+  showcase: string;
+  name: string;
+  tagline: string;
+  description: string;
+  swatch: {bg: string; accent: string; accent2: string; text: string};
+}> = [
+  {
+    id: 'bento',
+    showcase: 'BentoShowcase',
+    name: 'شبكة بينتو',
+    tagline: 'بطاقات وشبكة',
+    description: 'شبكة ١٢ عمودًا و٦ صفوف، بطاقات تتبدل أماكنها والبطاقة النشطة تتوسع. مناسب لشرح رحلة أو منتج.',
+    swatch: {bg: '#E8EFEB', accent: '#006B57', accent2: '#132D2B', text: '#FAFCF9'},
+  },
+  {
+    id: 'paper',
+    showcase: 'PaperShowcase',
+    name: 'كولاج وقصاصات',
+    tagline: 'ورق حقيقي',
+    description: 'طبقات ورق على طاولة تصوير، حواف ممزقة وظلال تتحرك مع ارتفاع القصاصة. مناسب للمحتوى التحريري.',
+    swatch: {bg: '#EEDFC2', accent: '#C34F41', accent2: '#172F42', text: '#172F42'},
+  },
+  {
+    id: 'typo',
+    showcase: 'KineticShowcase',
+    name: 'تايبوغرافي حركي',
+    tagline: 'الكلمة هي البطل',
+    description: 'كلمة واحدة تكبر وتملأ الكادر، ونبضة واحدة على كلمة التأكيد. مناسب للريلز القصيرة.',
+    swatch: {bg: '#381525', accent: '#FF9351', accent2: '#FFF1D9', text: '#FFF1D9'},
+  },
+  {
+    id: 'map',
+    showcase: 'DocumentaryShowcase',
+    name: 'خريطة وبيانات',
+    tagline: 'المكان ثم المقدار',
+    description: 'خريطة بساحل وحدود، فقاعات تتناسب مساحتها مع العدد، ثم أعمدة، ثم استنتاج واحد.',
+    swatch: {bg: '#F2ECDD', accent: '#AD462F', accent2: '#1B302E', text: '#1B302E'},
+  },
+  {
+    id: 'glass',
+    showcase: 'GlassShowcase',
+    name: 'زجاج ثلاثي الأبعاد',
+    tagline: 'طبقات إيزومتريك',
+    description: 'مكعب زجاجي من ثلاث شرائح يتفكك على محوره الرأسي ويتجمع تاني. مناسب لعرض منتج.',
+    swatch: {bg: '#19172D', accent: '#94E5EB', accent2: '#FC977D', text: '#FFF6EC'},
+  },
+  {
+    id: 'doodle',
+    showcase: 'DoodleShowcase',
+    name: 'اسكتش ورقي',
+    tagline: 'القلم بيفكر',
+    description: 'ورقة منقطة وقلم يرسم واجهة، يخطئ ويصحح ويكشف الاستجابة. مناسب لشرح قرار تصميم.',
+    swatch: {bg: '#FAF7ED', accent: '#A73B36', accent2: '#FFD263', text: '#20395A'},
+  },
+];
+
+// الستة بيتضافوا لنفس قائمة الأنماط اللي الويزارد بيعرضها.
+STYLE_META.push(
+  ...MUTQIN_STYLES.map((style) => ({
+    id: style.id,
+    name: style.name,
+    tagline: style.tagline,
+    description: style.description,
+    status: 'ready' as const,
+    swatch: style.swatch,
+  })),
+);
 
 export const SCENE_TYPE_META: Record<SceneType, {name: string; hint: string}> = {
   title: {name: 'عنوان', hint: 'عنوان كبير + سطر تحتيه'},

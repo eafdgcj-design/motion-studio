@@ -88,14 +88,14 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
   const labelsIn = interpolate(frame, [at(11.2), at(11.9)], [0, 1], {...CLAMP, easing: SOFT});
   const labelsOut = interpolate(frame, [at(13.8), at(14.2)], [1, 0], CLAMP);
 
-  const scale = Math.min((W * 0.26) / 2.08, (H * 0.34) / 2.4) * zoom;
+  const scale = Math.min((W * 0.34) / 2.08, (H * 0.44) / 2.4) * zoom;
   /** نفس الإسقاط لكن بمقياس البكسل، عشان سماكات الخطوط تفضل ثابتة. */
   const P = (x: number, y: number, z: number): P => {
     const point = project(x, y, z);
     return {X: point.X * scale, Y: point.Y * scale};
   };
   const originX = format === 'landscape' ? W * 0.42 : W * 0.5;
-  const originY = H * (format === 'landscape' ? 0.66 : 0.6);
+  const originY = H * (format === 'landscape' ? 0.7 : 0.62);
 
   const shadowEllipse = (lift: number, w: number, d: number): {rx: number; ry: number; dy: number; opacity: number} => ({
     rx: w * scale * 1.05,
@@ -135,9 +135,28 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
 
   return (
     <AbsoluteFill style={{backgroundColor: GLASS.palette.night, overflow: 'hidden', direction: 'rtl'}}>
+      {/* خلفية ليلية بتدرج على الأرضية: عمق بدل الفراغ */}
+      <AbsoluteFill style={{background: 'linear-gradient(180deg, #211E3C 0%, #19172D 46%, #0E0C1C 100%)'}} />
       <AbsoluteFill
         style={{
-          background: `radial-gradient(circle at 50% 30%, rgba(148,229,235,0.14), transparent 58%), radial-gradient(circle at 50% 92%, rgba(252,151,125,0.12), transparent 55%), linear-gradient(180deg, #19172D 0%, #141226 100%)`,
+          background:
+            'radial-gradient(ellipse 60% 42% at 50% 62%, rgba(148,229,235,0.18), transparent 70%), radial-gradient(circle at 22% 18%, rgba(252,151,125,0.10), transparent 55%)',
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          background:
+            'repeating-linear-gradient(90deg, rgba(148,229,235,0.05) 0px, rgba(148,229,235,0.05) 1px, transparent 1px, transparent 96px)',
+          maskImage: 'linear-gradient(180deg, transparent 52%, black 78%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(180deg, transparent 52%, black 78%, transparent 100%)',
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          background:
+            'repeating-linear-gradient(0deg, rgba(148,229,235,0.04) 0px, rgba(148,229,235,0.04) 1px, transparent 1px, transparent 74px)',
+          maskImage: 'linear-gradient(180deg, transparent 52%, black 78%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(180deg, transparent 52%, black 78%, transparent 100%)',
         }}
       />
 
@@ -153,7 +172,7 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
             <stop offset="55%" stopColor={GLASS.palette.cool} stopOpacity="0.14" />
             <stop offset="100%" stopColor={GLASS.palette.cool} stopOpacity="0.26" />
           </linearGradient>
-          <filter id="softShadow" x="-120%" y="-120%" width="340%" height="340%">
+          <filter id="softShadow" x="-220%" y="-220%" width="540%" height="540%">
             <feGaussianBlur stdDeviation={12 * s} />
           </filter>
           <filter id="glowBlur" x="-60%" y="-60%" width="220%" height="220%">
@@ -179,38 +198,12 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
           <polygon points={poly(base.top)} fill={GLASS.palette.graphite.top} />
           <polygon points={poly(base.top)} fill="none" stroke="rgba(148,229,235,0.35)" strokeWidth={1.4 * s} />
 
-          {/* ظل القطع المرفوعة على ما تحتها */}
-          {explode > 0.01 ? (
-            <ellipse
-              cx={P(0, 0, baseTop).X}
-              cy={P(0, 0, baseTop).Y + 8 * s}
-              rx={shadowEllipse(coreLift, width, depth).rx}
-              ry={shadowEllipse(coreLift, width, depth).ry}
-              fill="#000"
-              opacity={shadowEllipse(coreLift, width, depth).opacity * explode}
-              filter="url(#softShadow)"
-            />
-          ) : null}
-
           {/* الشريحة الوسطى الياقوتية مع قلب مضيء */}
           <polygon points={poly(core.left)} fill={GLASS.palette.ruby.left} />
           <polygon points={poly(core.right)} fill={GLASS.palette.ruby.right} />
           <polygon points={poly(core.top)} fill={GLASS.palette.ruby.top} />
           <polygon points={poly(coreGlowTop)} fill="url(#coreGlow)" filter="url(#glowBlur)" opacity={0.9} />
           <polygon points={poly(core.top)} fill="none" stroke="rgba(252,151,125,0.55)" strokeWidth={1.4 * s} />
-
-          {/* ظل الغطاء على القلب */}
-          {explode > 0.01 ? (
-            <ellipse
-              cx={P(0, 0, coreTop + coreLift).X}
-              cy={P(0, 0, coreTop + coreLift).Y + 6 * s}
-              rx={shadowEllipse(capLift - coreLift, width, depth).rx}
-              ry={shadowEllipse(capLift - coreLift, width, depth).ry}
-              fill="#000"
-              opacity={shadowEllipse(capLift - coreLift, width, depth).opacity * explode}
-              filter="url(#softShadow)"
-            />
-          ) : null}
 
           {/* الغطاء الزجاجي: ثلاثة أوجه شفافة وحافتان لسمك الزجاج */}
           <polygon points={poly(cap.left)} fill="rgba(148,229,235,0.16)" />

@@ -51,7 +51,9 @@ export const DOCUMENTARY = {
   },
   /** مفاتيح التعديل: Values و MaxRadius و ChartMax. */
   controls: {
-    maxRadius: 60,
+    // نصف القطر في الملف 60 بكسل على مقياس الرسم نفسه؛ الكومبوزيشن بتكبّره
+    // عشان الفقاعات تبان على كادر 1920. MaxRadius مفتاح التعديل الأول.
+    maxRadius: 118,
     chartMax: 80,
   },
   durationSeconds: 18,

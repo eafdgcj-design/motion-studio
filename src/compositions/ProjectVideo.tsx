@@ -7,6 +7,7 @@ import {THEMES} from './theme';
 import {KineticScene} from './styles/Kinetic';
 import {ModernScene} from './styles/Modern';
 import {CinematicScene} from './styles/Cinematic';
+import {BentoScene, PaperScene, TypoScene, MapScene, GlassScene, DoodleScene} from './styles/Mutqin';
 import type {SceneProps} from './styles/types';
 
 // In the browser Player the page already loaded these fonts through CSS, and
@@ -19,6 +20,12 @@ const STYLE_COMPONENTS: Record<StyleId, React.FC<SceneProps>> = {
   kinetic: KineticScene,
   modern: ModernScene,
   cinematic: CinematicScene,
+  bento: BentoScene,
+  paper: PaperScene,
+  typo: TypoScene,
+  map: MapScene,
+  glass: GlassScene,
+  doodle: DoodleScene,
 };
 
 /**

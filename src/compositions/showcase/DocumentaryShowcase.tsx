@@ -22,16 +22,35 @@ const SOFT = Easing.bezier(0.33, 0, 0.16, 1);
 const radiusOf = (value: number, maxRadius: number, chartMax: number): number =>
   maxRadius * Math.sqrt(Math.max(0, value) / Math.max(1, chartMax));
 
-const LandShape: React.FC<{w: number; h: number; color: string; edge: string}> = ({w, h, color, edge}) => (
+const LandShape: React.FC<{w: number; h: number; color: string; edge: string; sea: string; ink: string}> = ({
+  w,
+  h,
+  color,
+  edge,
+  sea,
+  ink,
+}) => (
   <svg width={w} height={h} viewBox="0 0 1000 560" preserveAspectRatio="none" style={{position: 'absolute', inset: 0}}>
+    {/* البحر */}
+    <rect width="1000" height="560" fill={sea} />
+    {/* يابسة بساحل غير منتظم */}
     <path
-      d="M92 208 C120 132 208 92 300 104 C372 66 470 74 520 116 C604 96 700 130 726 196 C812 214 862 268 848 330 C884 396 826 470 742 478 C664 520 560 506 500 470 C420 492 330 470 300 424 C212 428 138 386 130 330 C86 292 74 246 92 208 Z"
+      d="M0 96 C86 84 132 112 168 100 C214 86 250 108 286 96 C330 82 372 96 404 112 C470 128 540 150 640 168 C760 190 860 214 906 268 C950 320 928 372 872 396 C820 418 760 414 700 442 C648 466 612 500 560 520 C500 542 440 548 380 552 L0 560 Z"
       fill={color}
       stroke={edge}
       strokeWidth="2"
     />
-    <path d="M120 300 C220 330 300 300 360 336" fill="none" stroke={edge} strokeWidth="1.4" opacity="0.6" />
-    <path d="M560 200 C620 250 640 300 700 320" fill="none" stroke={edge} strokeWidth="1.4" opacity="0.5" />
+    {/* خطوط حدود داخلية */}
+    <path d="M120 112 C160 190 176 250 168 330 C162 392 140 452 108 512" fill="none" stroke={ink} strokeWidth="1.6" strokeDasharray="7 7" opacity="0.35" />
+    <path d="M300 108 C330 190 348 262 336 340 C326 404 300 468 262 524" fill="none" stroke={ink} strokeWidth="1.6" strokeDasharray="7 7" opacity="0.3" />
+    <path d="M0 300 C90 306 180 300 268 316" fill="none" stroke={ink} strokeWidth="1.6" strokeDasharray="7 7" opacity="0.28" />
+    {/* مقياس الرسم */}
+    <g opacity="0.55">
+      <line x1="40" y1="520" x2="200" y2="520" stroke={ink} strokeWidth="3" />
+      <line x1="40" y1="512" x2="40" y2="528" stroke={ink} strokeWidth="3" />
+      <line x1="120" y1="512" x2="120" y2="528" stroke={ink} strokeWidth="3" />
+      <line x1="200" y1="512" x2="200" y2="528" stroke={ink} strokeWidth="3" />
+    </g>
   </svg>
 );
 
@@ -107,7 +126,14 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
       {/* الخريطة */}
       <div style={{position: 'absolute', left: margin, top: mapTop, width: mapW, height: mapH, opacity: mapFade}}>
         <AbsoluteFill style={{opacity: mapDim}}>
-          <LandShape w={mapW} h={mapH} color={DOCUMENTARY.palette.land} edge={DOCUMENTARY.palette.landEdge} />
+          <LandShape
+            w={mapW}
+            h={mapH}
+            color={DOCUMENTARY.palette.land}
+            edge={DOCUMENTARY.palette.landEdge}
+            sea={DOCUMENTARY.palette.sea}
+            ink={DOCUMENTARY.palette.ink}
+          />
           <div
             style={{
               position: 'absolute',
@@ -162,12 +188,13 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
                   position: 'absolute',
                   left: Math.min(mapW - 190 * s, cx + r * 0.75),
                   top: cy + r * 0.55,
-                  padding: `${8 * s}px ${14 * s}px`,
+                  padding: `${10 * s}px ${18 * s}px`,
                   borderRadius: 6 * s,
                   background: DOCUMENTARY.palette.paper,
-                  border: `${1.5 * s}px solid ${DOCUMENTARY.palette.faint}`,
+                  border: `${2 * s}px solid ${isTop ? DOCUMENTARY.palette.brick : DOCUMENTARY.palette.ink}`,
+                  boxShadow: `0 ${6 * s}px ${18 * s}px rgba(27,48,46,0.18)`,
                   fontFamily: DOCUMENTARY.type.display,
-                  fontSize: DOCUMENTARY.type.label * s,
+                  fontSize: DOCUMENTARY.type.label * 1.25 * s,
                   fontWeight: 700,
                   color: isTop ? DOCUMENTARY.palette.brick : DOCUMENTARY.palette.ink,
                   whiteSpace: 'nowrap',

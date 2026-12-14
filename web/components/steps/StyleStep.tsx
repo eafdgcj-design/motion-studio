@@ -14,8 +14,8 @@ export const StyleStep: React.FC<Props> = ({project, update, onNext}) => (
     <Card>
       <SectionTitle
         title="النمط البصري"
-        subtitle="التلاتة دول أنماط حقيقية في Remotion، واختيارك بيظهر فورًا في المعاينة."
-        badge={<Badge tone="ready">٣ أنماط جاهزة</Badge>}
+        subtitle="كل دول أنماط حقيقية في Remotion، واختيارك بيظهر فورًا في المعاينة."
+        badge={<Badge tone="ready">{`${STYLE_META.length} أنماط جاهزة`}</Badge>}
       />
       <div className="grid three">
         {STYLE_META.map((style) => (
