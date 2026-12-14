@@ -529,7 +529,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             />
           ))}
         </div>
-        <div style={{marginTop: 'auto', display: 'flex', gap: 14 * s}}>
+        {/* في المقاس الرأسي البطاقة بتضيق، فالشرايط دي بتتقص — فبنخفيها. */}
+        <div style={{marginTop: 'auto', display: format === 'vertical' ? 'none' : 'flex', gap: 14 * s}}>
           {[0, 1, 2].map((index) => (
             <div
               key={index}

@@ -5,11 +5,17 @@ import {Home} from './components/Home';
 import {Wizard} from './components/Wizard';
 import {ProjectsPage} from './components/ProjectsPage';
 import {SettingsPage} from './components/SettingsPage';
+import {StyleGallery} from './components/StyleGallery';
 import {deleteProject, getGeminiKey, loadProjects, saveProject, setGeminiKey} from './lib/storage';
 import {loadUiFonts} from './lib/uiFonts';
 import {maybeAutoRender} from './lib/autorender';
 
-export type Route = {name: 'home'} | {name: 'projects'} | {name: 'settings'} | {name: 'wizard'; step: number};
+export type Route =
+  | {name: 'home'}
+  | {name: 'projects'}
+  | {name: 'settings'}
+  | {name: 'styles'}
+  | {name: 'wizard'; step: number};
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<Route>({name: 'home'});
@@ -131,7 +137,7 @@ export const App: React.FC = () => {
     setToast(key.trim() ? 'اتحفظ المفتاح على الجهاز ده بس' : 'اتمسح المفتاح');
   };
 
-  const navTo = (name: 'home' | 'projects' | 'settings'): void => setRoute({name} as Route);
+  const navTo = (name: 'home' | 'projects' | 'settings' | 'styles'): void => setRoute({name} as Route);
 
   return (
     <div className="app">
@@ -143,6 +149,9 @@ export const App: React.FC = () => {
         <nav className="nav">
           <button className={route.name === 'home' ? 'active' : ''} onClick={() => navTo('home')} type="button">
             الرئيسية
+          </button>
+          <button className={route.name === 'styles' ? 'active' : ''} onClick={() => navTo('styles')} type="button">
+            الأنماط
           </button>
           <button className={route.name === 'projects' ? 'active' : ''} onClick={() => navTo('projects')} type="button">
             المشاريع
@@ -175,6 +184,8 @@ export const App: React.FC = () => {
             onOpenSettings={() => navTo('settings')}
           />
         ) : null}
+
+        {route.name === 'styles' ? <StyleGallery /> : null}
 
         {route.name === 'projects' ? (
           <ProjectsPage

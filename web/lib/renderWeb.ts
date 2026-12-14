@@ -1,3 +1,4 @@
+import type React from 'react';
 import {canRenderMediaOnWeb, renderMediaOnWeb} from '@remotion/web-renderer';
 import type {WebRendererContainer, WebRendererVideoCodec} from '@remotion/web-renderer';
 import {ProjectVideo} from '../../src/compositions/ProjectVideo';
@@ -72,6 +73,54 @@ export type RenderResult = {
   blob: Blob;
   format: RenderFormat;
   ms: number;
+};
+
+export type CompositionRenderOptions = {
+  component: React.ComponentType<Record<string, unknown>>;
+  inputProps: Record<string, unknown>;
+  width: number;
+  height: number;
+  fps: number;
+  durationInFrames: number;
+  format: RenderFormat;
+  scale: number;
+  onProgress?: (progress: RenderProgress) => void;
+  signal?: AbortSignal;
+};
+
+/** Renders any Remotion component in the browser — the showcases use this. */
+export const renderCompositionInBrowser = async (options: CompositionRenderOptions): Promise<RenderResult> => {
+  const {component, inputProps, width, height, fps, durationInFrames, format, scale, onProgress, signal} = options;
+  const startedAt = performance.now();
+  const {getBlob} = await renderMediaOnWeb({
+    composition: {
+      id: 'studio-export',
+      component,
+      durationInFrames,
+      fps,
+      width,
+      height,
+      defaultProps: inputProps,
+    },
+    inputProps,
+    container: format.container,
+    videoCodec: format.codec,
+    scale,
+    videoBitrate: 'high',
+    muted: true,
+    logLevel: 'warn',
+    onProgress: (progress) => {
+      if (!onProgress) return;
+      onProgress({
+        percent: Math.max(0, Math.min(1, progress.progress ?? 0)),
+        encodedFrames: progress.encodedFrames,
+        remainingMs: progress.doneIn !== null ? 0 : progress.renderEstimatedTime ?? null,
+      });
+    },
+    signal,
+  });
+  const blob = await getBlob();
+  return {blob, format, ms: Math.round(performance.now() - startedAt)};
 };
 
 export const renderProjectInBrowser = async (options: {
