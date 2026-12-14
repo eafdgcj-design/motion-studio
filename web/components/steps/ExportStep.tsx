@@ -58,7 +58,7 @@ export const ExportStep: React.FC<Props> = ({project}) => {
           </div>
           <div className="status-row">
             <span className="label">الصوت</span>
-            <Badge tone="off">بدون صوت</Badge>
+            <Badge tone="ready">مؤثرات صوتية مع الحركة</Badge>
           </div>
         </div>
       </Card>

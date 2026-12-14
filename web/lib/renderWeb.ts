@@ -1,6 +1,6 @@
 import type React from 'react';
 import {canRenderMediaOnWeb, renderMediaOnWeb} from '@remotion/web-renderer';
-import type {WebRendererContainer, WebRendererVideoCodec} from '@remotion/web-renderer';
+import type {WebRendererAudioCodec, WebRendererContainer, WebRendererVideoCodec} from '@remotion/web-renderer';
 import {StyledVideo} from '../../src/compositions/StyledVideo';
 import type {Project} from '../../src/schema/project';
 import {totalFrames} from '../../src/schema/project';
@@ -14,6 +14,8 @@ import {totalFrames} from '../../src/schema/project';
 export type RenderFormat = {
   container: WebRendererContainer;
   codec: WebRendererVideoCodec;
+  /** كودك الصوت اللي المتصفح قادر يرمّزه؛ null يعني الفيديو هيطلع صامت. */
+  audioCodec: WebRendererAudioCodec | null;
   label: string;
   extension: 'mp4' | 'webm';
   mime: string;
@@ -22,9 +24,9 @@ export type RenderFormat = {
 // MP4/H.264 first because that is what phones and WhatsApp take without
 // arguing; WebM is the honest fallback when the browser cannot encode H.264.
 const CANDIDATES: RenderFormat[] = [
-  {container: 'mp4', codec: 'h264', label: 'MP4 · H.264', extension: 'mp4', mime: 'video/mp4'},
-  {container: 'webm', codec: 'vp9', label: 'WebM · VP9', extension: 'webm', mime: 'video/webm'},
-  {container: 'webm', codec: 'vp8', label: 'WebM · VP8', extension: 'webm', mime: 'video/webm'},
+  {container: 'mp4', codec: 'h264', audioCodec: 'aac', label: 'MP4 · H.264', extension: 'mp4', mime: 'video/mp4'},
+  {container: 'webm', codec: 'vp9', audioCodec: 'opus', label: 'WebM · VP9', extension: 'webm', mime: 'video/webm'},
+  {container: 'webm', codec: 'vp8', audioCodec: 'opus', label: 'WebM · VP8', extension: 'webm', mime: 'video/webm'},
 ];
 
 export type FormatCheck =
@@ -44,14 +46,17 @@ export const detectRenderFormat = async (
       const result = await canRenderMediaOnWeb({
         container: candidate.container,
         videoCodec: candidate.codec,
+        audioCodec: candidate.audioCodec,
         width,
         height,
         scale,
-        muted: true,
+        muted: false,
         videoBitrate: 'high',
+        audioBitrate: 'high',
       });
       if (result.canRender) {
-        return {ok: true, format: candidate};
+        // المتصفح ممكن يرفض كودك الصوت لوحده؛ الفيديو بيطلع صامت بدل ما يفشل.
+        return {ok: true, format: {...candidate, audioCodec: result.resolvedAudioCodec ?? null}};
       }
       console.log(
         `CANRENDER ${candidate.container}/${candidate.codec}: ${result.issues.map((issue) => `${issue.type}:${issue.message}`).join(' | ')}`,
@@ -105,9 +110,10 @@ export const renderCompositionInBrowser = async (options: CompositionRenderOptio
     inputProps,
     container: format.container,
     videoCodec: format.codec,
+    ...(format.audioCodec ? {audioCodec: format.audioCodec, audioBitrate: 'high' as const} : {}),
     scale,
     videoBitrate: 'high',
-    muted: true,
+    muted: !format.audioCodec,
     logLevel: 'warn',
     onProgress: (progress) => {
       if (!onProgress) return;
@@ -151,9 +157,10 @@ export const renderProjectInBrowser = async (options: {
     inputProps: {project},
     container: format.container,
     videoCodec: format.codec,
+    ...(format.audioCodec ? {audioCodec: format.audioCodec, audioBitrate: 'high' as const} : {}),
     scale,
     videoBitrate: 'high',
-    muted: true,
+    muted: !format.audioCodec,
     logLevel: 'warn',
     onProgress: (progress) => {
       if (!onProgress) return;

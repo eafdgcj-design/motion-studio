@@ -10,6 +10,7 @@ import {DocumentaryShowcase} from './showcase/DocumentaryShowcase';
 import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
 import type {ShowcaseFormat} from './showcase/registry';
+import {StyleAudio} from './showcase/styleAudio';
 
 /**
  * فيديو المشروع بالأنماط الستة الحقيقية.
@@ -54,6 +55,12 @@ export const StyledVideo: React.FC<{project: Project}> = ({project}) => {
           durationSeconds={sceneSeconds(scene)}
           showStyleName={false}
           showCursor={false}
+        />
+        <StyleAudio
+          styleId={project.styleId}
+          timeScale={sceneSeconds(scene) / 18}
+          fps={fps}
+          durationInFrames={frames}
         />
       </Sequence>
     );
