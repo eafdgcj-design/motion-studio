@@ -20,7 +20,7 @@ const shapeToTarget = (scenes: Scene[], targetSeconds: number): Scene[] => {
   if (scenes.length === 0) return scenes;
   const wanted = Math.max(3, Math.min(6, Math.round(targetSeconds / 4.5)));
   const picked = scenes.slice(0, Math.min(wanted, scenes.length));
-  const per = Math.round(Math.max(3, Math.min(6, targetSeconds / picked.length)) * 2) / 2;
+  const per = Math.round(Math.max(3, Math.min(8, targetSeconds / picked.length)) * 2) / 2;
   return picked.map((scene) => ({...scene, seconds: per}));
 };
 

@@ -788,11 +788,11 @@ p {
 
   .preview-panel {
     position: static;
-    order: -1;
+    order: 2;
   }
 
   .phone-frame {
-    max-width: 240px;
+    max-width: 200px;
     margin: 0 auto;
   }
 

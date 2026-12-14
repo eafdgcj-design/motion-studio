@@ -212,7 +212,7 @@ export const App: React.FC = () => {
       </main>
 
       <footer className="footer">
-        استوديو الموشن · محرك رندر Remotion · كل حاجة بتتحفظ على الجهاز ده
+        استوديو الموشن · كل حاجة بتتحفظ على جهازك
       </footer>
 
       {toast ? (
