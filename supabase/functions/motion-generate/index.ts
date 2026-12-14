@@ -89,7 +89,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
       body: JSON.stringify({
         contents: [{role: 'user', parts: [{text: `${PROMPT}\n\nالفكرة: ${idea}`}]}],
-        generationConfig: {temperature: 0.9, responseMimeType: 'application/json', maxOutputTokens: 1200},
+        generationConfig: {
+          temperature: 0.9,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 2048,
+          // No thinking pass: this is a short copywriting task, and a thought
+          // part would sit next to the JSON and break parsing.
+          thinkingConfig: {thinkingBudget: 0},
+        },
       }),
     },
   );
@@ -108,10 +115,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const data = await upstream.json();
   const text: string = data?.candidates?.[0]?.content?.parts?.map((part: {text?: string}) => part.text ?? '').join('') ?? '';
 
+  const cleaned = text
+    .replace(/^\s*```(?:json)?/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  const candidate = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+
   let parsed: {scripts?: unknown};
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(candidate);
   } catch {
+    console.error(`bad_model_output len=${text.length} head=${text.slice(0, 120)}`);
     return fail('bad_model_output', 'رد الموديل مش JSON صالح.', 502);
   }
 
