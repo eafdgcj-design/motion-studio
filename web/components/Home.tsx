@@ -2,6 +2,7 @@ import React from 'react';
 import type {Project} from '../../src/schema/project';
 import {STYLE_META, createProject, totalSeconds} from '../../src/schema/project';
 import {Preview} from './Preview';
+import {isGeminiConfigured} from '../lib/geminiClient';
 import {Badge, Button, Card} from './ui';
 
 const heroProject: Project = createProject({
@@ -46,7 +47,11 @@ export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onSe
         <div>
           <div className="row" style={{gap: 8, marginBottom: 16}}>
             <Badge tone="ready">محرك الرندر شغال</Badge>
-            <Badge tone="demo">مولّد السيناريو: وضع تجريبي</Badge>
+            {isGeminiConfigured() ? (
+              <Badge tone="ready">مولّد السيناريو: Gemini</Badge>
+            ) : (
+              <Badge tone="demo">مولّد السيناريو: وضع تجريبي</Badge>
+            )}
           </div>
           <h1>من فكرة مكتوبة… لفيديو موشن جاهز للنشر</h1>
           <p className="lead" style={{marginTop: 18, maxWidth: 560}}>
@@ -103,7 +108,7 @@ export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onSe
             </div>
             <div className="status-row">
               <span className="label">مولّد السيناريوهات (٣ اقتراحات)</span>
-              <Badge tone="demo">وضع تجريبي</Badge>
+              {isGeminiConfigured() ? <Badge tone="ready">Gemini</Badge> : <Badge tone="demo">وضع تجريبي</Badge>}
             </div>
             <div className="status-row">
               <span className="label">توليد سيناريو بـ Gemini</span>
