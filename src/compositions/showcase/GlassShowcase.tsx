@@ -2,12 +2,20 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ensureFonts} from '../fonts';
 import {GLASS, defaultGlassContent, type GlassContent, type GlassFormat} from './glass.config';
+import type {Scene} from '../../schema/project';
+import {glassFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type GlassShowcaseProps = {
   format?: GlassFormat;
   content?: GlassContent;
+  /** مشهد المستخدم: العنوان على الطبقة الأمامية، والنقاط هي التسميات. */
+  scene?: Scene;
+  /** مدة المشهد بالثواني: بتضغط خط البيتات على المدة دي. */
+  durationSeconds?: number;
+  /** اسم النمط على الكادر — بيتشال في فيديو المستخدم. */
+  showStyleName?: boolean;
   /** ExplodeDistance: مسافة التفكيك (1 = 0.55 للوسط و1.65 للغطاء). */
   explodeDistance?: number;
   /** Roughness: حدة اللمعة — أعلى = لمعة أوسع وأنعم. */
@@ -54,7 +62,10 @@ const slabFaces = (halfW: number, halfD: number, z0: number, z1: number, scale: 
 
 export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
   format = 'landscape',
-  content = defaultGlassContent,
+  content: contentProp = defaultGlassContent,
+  scene,
+  durationSeconds,
+  showStyleName = true,
   explodeDistance = GLASS.controls.explodeDistance,
   roughness = GLASS.controls.roughness,
   lightSweep = GLASS.controls.lightSweep,
@@ -62,7 +73,9 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
   const frame = useCurrentFrame();
   const {width: W, height: H, fps} = useVideoConfig();
   const s = format === 'landscape' ? W / 1920 : W / 1080;
-  const at = (seconds: number): number => Math.round(seconds * fps);
+  const content = scene ? glassFromScene(scene) : contentProp;
+  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / GLASS.durationSeconds) : 1;
+  const at = (seconds: number): number => Math.round(seconds * timeScale * fps);
 
   const {width, depth, capThickness, baseThickness, coreThickness} = GLASS.geometry;
   const halfW = width / 2;
@@ -324,6 +337,7 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
         </div>
       ) : null}
 
+      {showStyleName ? (
       <div
         style={{
           position: 'absolute',
@@ -352,6 +366,7 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
           {content.styleName}
         </span>
       </div>
+      ) : null}
     </AbsoluteFill>
   );
 };

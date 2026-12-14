@@ -1,6 +1,6 @@
 import React from 'react';
 import {Player} from '@remotion/player';
-import {ProjectVideo} from '../../src/compositions/ProjectVideo';
+import {StyledVideo} from '../../src/compositions/StyledVideo';
 import type {Project} from '../../src/schema/project';
 import {totalFrames} from '../../src/schema/project';
 
@@ -29,7 +29,7 @@ export const Preview: React.FC<Props> = ({
       style={{aspectRatio: `${project.format.width} / ${project.format.height}`, ...style}}
     >
       <Player
-        component={ProjectVideo}
+        component={StyledVideo}
         inputProps={{project}}
         durationInFrames={totalFrames(project)}
         compositionWidth={project.format.width}
