@@ -2,12 +2,18 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ensureFonts} from '../fonts';
 import {DOCUMENTARY, defaultDocContent, type DocContent, type DocFormat, type DocRecord} from './documentary.config';
+import type {Scene} from '../../schema/project';
+import {documentaryFromScene, recordsFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type DocumentaryShowcaseProps = {
   format?: DocFormat;
   content?: DocContent;
+  /** مشهد المستخدم: العنوان هو السؤال، والنقاط هي السجلات. */
+  scene?: Scene;
+  /** مدة المشهد بالثواني: بتضغط خط البيتات على المدة دي. */
+  durationSeconds?: number;
   /** Values: سجلات البيانات (نفس المصدر يرسم الدائرة والعمود والتسمية). */
   values?: DocRecord[];
   /** MaxRadius: نصف قطر أكبر فقاعة بالبكسل. */
@@ -56,7 +62,9 @@ const LandShape: React.FC<{w: number; h: number; color: string; edge: string; se
 
 export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
   format = 'landscape',
-  content = defaultDocContent,
+  content: contentProp = defaultDocContent,
+  scene,
+  durationSeconds,
   values,
   maxRadius = DOCUMENTARY.controls.maxRadius,
   chartMax = DOCUMENTARY.controls.chartMax,
@@ -64,9 +72,13 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
   const frame = useCurrentFrame();
   const {width: W, height: H, fps} = useVideoConfig();
   const s = format === 'landscape' ? W / 1920 : W / 1080;
-  const at = (seconds: number): number => Math.round(seconds * fps);
+  const content = scene ? documentaryFromScene(scene, contentProp) : contentProp;
+  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / DOCUMENTARY.durationSeconds) : 1;
+  const at = (seconds: number): number => Math.round(seconds * timeScale * fps);
 
-  const records = values && values.length > 0 ? values : content.records;
+  const sceneData = scene ? recordsFromScene(scene) : null;
+  const records = sceneData ? sceneData.records : values && values.length > 0 ? values : content.records;
+  const showValues = sceneData ? sceneData.hasValues : true;
   const sorted = [...records].sort((a, b) => b.value - a.value);
   const top = sorted[0];
   const bottom = sorted[sorted.length - 1];
@@ -202,7 +214,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
                   transform: `translateY(${(1 - labelsIn) * 10 * s}px)`,
                 }}
               >
-                {`${record.name} ${record.value}`}
+                {showValues ? `${record.name} ${record.value}` : record.name}
               </div>
             </div>
           );
@@ -366,6 +378,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
       ) : null}
 
       {/* الاستنتاج الواحد */}
+      {content.conclusion ? (
       <div
         style={{
           position: 'absolute',
@@ -386,6 +399,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
           {content.conclusion}
         </div>
       </div>
+      ) : null}
 
       {/* الشريط السفلي: المصدر والمفتاح والوحدة */}
       <div
@@ -399,6 +413,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
           gap: 24 * s,
         }}
       >
@@ -407,7 +422,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
             fontFamily: DOCUMENTARY.type.display,
             fontSize: DOCUMENTARY.type.small * s,
             color: DOCUMENTARY.palette.muted,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
           }}
         >
           {content.source}
@@ -422,7 +437,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
             fontSize: DOCUMENTARY.type.small * s,
             fontWeight: 600,
             color: DOCUMENTARY.palette.ink,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
           }}
         >
           <span
@@ -440,10 +455,10 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
             fontFamily: DOCUMENTARY.type.display,
             fontSize: DOCUMENTARY.type.small * s,
             color: DOCUMENTARY.palette.brick,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
           }}
         >
-          {`${content.disclaimer} • ${content.unit}`}
+          {[content.disclaimer, content.unit].filter(Boolean).join(' • ')}
         </div>
       </div>
     </AbsoluteFill>

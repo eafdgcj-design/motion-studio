@@ -1,7 +1,7 @@
 import type React from 'react';
 import {canRenderMediaOnWeb, renderMediaOnWeb} from '@remotion/web-renderer';
 import type {WebRendererContainer, WebRendererVideoCodec} from '@remotion/web-renderer';
-import {ProjectVideo} from '../../src/compositions/ProjectVideo';
+import {StyledVideo} from '../../src/compositions/StyledVideo';
 import type {Project} from '../../src/schema/project';
 import {totalFrames} from '../../src/schema/project';
 
@@ -141,7 +141,7 @@ export const renderProjectInBrowser = async (options: {
   const {getBlob} = await renderMediaOnWeb({
     composition: {
       id: 'studio-export',
-      component: ProjectVideo,
+      component: StyledVideo,
       durationInFrames,
       fps,
       width,

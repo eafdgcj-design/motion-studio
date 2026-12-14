@@ -2,12 +2,20 @@ import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ensureFonts} from '../fonts';
 import {DOODLE, defaultDoodleContent, type DoodleContent, type DoodleFormat} from './doodle.config';
+import type {Scene} from '../../schema/project';
+import {doodleFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type DoodleShowcaseProps = {
   format?: DoodleFormat;
   content?: DoodleContent;
+  /** مشهد المستخدم: العنوان هو السؤال، والسطر والنقاط هما سطور السكريبت. */
+  scene?: Scene;
+  /** مدة المشهد بالثواني: بتضغط خط البيتات على المدة دي. */
+  durationSeconds?: number;
+  /** اسم النمط على الكادر — بيتشال في فيديو المستخدم. */
+  showStyleName?: boolean;
   /** ButtonAnchor: موضع زر الاستماع الجديد داخل إطار المعاينة. */
   buttonAnchor?: {x: number; y: number};
   /** StrokeSpeed: سرعة القلم (أعلى = أسرع). */
@@ -87,7 +95,10 @@ const pointAt = (points: Point[], t: number): Point => {
 
 export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
   format = 'landscape',
-  content = defaultDoodleContent,
+  content: contentProp = defaultDoodleContent,
+  scene,
+  durationSeconds,
+  showStyleName = true,
   buttonAnchor = DOODLE.controls.buttonAnchor,
   strokeSpeed = DOODLE.controls.strokeSpeed,
   penLiftFrames = DOODLE.controls.penLiftFrames,
@@ -95,7 +106,10 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
   const frame = useCurrentFrame();
   const {width: W, height: H, fps} = useVideoConfig();
   const s = format === 'landscape' ? W / 1920 : W / 1080;
-  const now = frame / fps;
+  const content = scene ? doodleFromScene(scene) : contentProp;
+  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / DOODLE.durationSeconds) : 1;
+  const scaledFrame = frame / timeScale;
+  const now = scaledFrame / fps;
   const speed = Math.max(0.2, strokeSpeed);
 
   const margin = W * 0.06;
@@ -219,17 +233,17 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
   const penLifted = !penDrawing && now > 0.2;
 
   const cursorAt = {x: listenButton.x + listenButton.w * 0.62, y: listenButton.y + listenButton.h * 0.5};
-  const cursorIn = interpolate(frame, [11 * fps, 11.4 * fps], [0, 1], CLAMP);
-  const pressPulse = interpolate(frame, [11.8 * fps, 12.1 * fps, 12.7 * fps], [0, 1, 0], CLAMP);
+  const cursorIn = interpolate(scaledFrame, [11 * fps, 11.4 * fps], [0, 1], CLAMP);
+  const pressPulse = interpolate(scaledFrame, [11.8 * fps, 12.1 * fps, 12.7 * fps], [0, 1, 0], CLAMP);
 
   const progressOf = (stroke: Stroke): number =>
     interpolate(now, [stroke.start / speed, stroke.start / speed + stroke.dur / speed], [0, 1], CLAMP);
 
-  const questionIn = interpolate(frame, [6, 20], [0, 1], CLAMP);
-  const farNoteIn = interpolate(frame, [6.1 * fps, 6.5 * fps], [0, 1], CLAMP);
-  const successIn = interpolate(frame, [16 * fps, 16.6 * fps], [0, 1], CLAMP);
-  const labelIn = interpolate(frame, [9.1 * fps, 9.5 * fps], [0, 1], CLAMP);
-  const sketchDim = interpolate(frame, [7 * fps, 8 * fps], [1, 0.35], CLAMP);
+  const questionIn = interpolate(scaledFrame, [6, 20], [0, 1], CLAMP);
+  const farNoteIn = interpolate(scaledFrame, [6.1 * fps, 6.5 * fps], [0, 1], CLAMP);
+  const successIn = interpolate(scaledFrame, [16 * fps, 16.6 * fps], [0, 1], CLAMP);
+  const labelIn = interpolate(scaledFrame, [9.1 * fps, 9.5 * fps], [0, 1], CLAMP);
+  const sketchDim = interpolate(scaledFrame, [7 * fps, 8 * fps], [1, 0.35], CLAMP);
 
   return (
     <AbsoluteFill style={{backgroundColor: DOODLE.palette.paper, overflow: 'hidden', direction: 'rtl'}}>
@@ -330,7 +344,8 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
         {content.buttonLabel}
       </div>
 
-      {/* ملاحظة القلم على الزر البعيد */}
+      {/* ملاحظة القلم على الزر البعيد — ملاحظة شرح، مش جزء من فيديو المستخدم */}
+      {scene ? null : (
       <div
         style={{
           position: 'absolute',
@@ -346,13 +361,14 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
       >
         {content.farNote}
       </div>
+      )}
 
       {/* ملاحظة نجاح الضغطة */}
       <div
         style={{
           position: 'absolute',
           left: listenButton.x,
-          top: listenButton.y + listenButton.h + 26 * s,
+          top: format === 'vertical' ? listenButton.y - 52 * s : listenButton.y + listenButton.h + 26 * s,
           fontFamily: DOODLE.type.hand,
           fontSize: DOODLE.type.note * s,
           color: ink,
@@ -373,7 +389,7 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: frameH * 0.03,
-          opacity: interpolate(frame, [3 * fps, 3.6 * fps], [0, 1], CLAMP) * sketchDim,
+          opacity: interpolate(scaledFrame, [3 * fps, 3.6 * fps], [0, 1], CLAMP) * sketchDim,
           fontFamily: DOODLE.type.display,
           fontSize: DOODLE.type.script * s,
           fontWeight: 500,
@@ -423,6 +439,7 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
         </div>
       ) : null}
 
+      {showStyleName ? (
       <div
         style={{
           position: 'absolute',
@@ -431,7 +448,7 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
           display: 'flex',
           gap: 14 * s,
           alignItems: 'baseline',
-          opacity: interpolate(frame, [15.8 * fps, 16.8 * fps], [0, 1], CLAMP),
+          opacity: interpolate(scaledFrame, [15.8 * fps, 16.8 * fps], [0, 1], CLAMP),
         }}
       >
         <span style={{fontFamily: DOODLE.type.display, fontSize: 30 * s, color: DOODLE.palette.inkSoft}}>{content.styleNameAr}</span>
@@ -449,6 +466,7 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
           {content.styleName}
         </span>
       </div>
+      ) : null}
     </AbsoluteFill>
   );
 };

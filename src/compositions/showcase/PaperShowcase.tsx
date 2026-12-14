@@ -3,11 +3,17 @@ import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from
 import {ensureFonts} from '../fonts';
 import {PAPER, paperFrame, type PaperFormat} from './paper.config';
 import {GrainDefs, PaperPiece, PrintedArrow, Tape, tearPeelPath, tearRemainderPath, tearLinePoints, tornRectPath} from './paperArt';
+import type {Scene} from '../../schema/project';
+import {paperFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type PaperShowcaseProps = {
   format?: PaperFormat;
+  /** مشهد المستخدم: العنوان على الشريط المطبوع، والنقاط قصاصات. */
+  scene?: Scene;
+  /** مدة المشهد بالثواني: بتضغط خط البيتات على المدة دي. */
+  durationSeconds?: number;
   /** EdgeRoughness: how violent the torn edges are. */
   edgeRoughness?: number;
   /** PaperLift: how high a corner lifts, and how far its shadow runs. */
@@ -139,6 +145,8 @@ const MicrophoneCutouts: React.FC<{roughness: number; seedBase: number}> = ({rou
 
 export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
   format = 'landscape',
+  scene,
+  durationSeconds,
   edgeRoughness = PAPER.controls.edgeRoughness,
   paperLift = PAPER.controls.paperLift,
   holdFrames = PAPER.controls.holdFrames,
@@ -149,7 +157,11 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
   const layout = layoutFor(width, height, format);
   const s = format === 'landscape' ? width / 1920 : width / 1080;
 
-  const at = (seconds: number): number => paperFrame(seconds, fps);
+  const copy = scene
+    ? paperFromScene(scene)
+    : {title: PAPER.copy.title, caption: '', items: [] as string[]};
+  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / PAPER.durationSeconds) : 1;
+  const at = (seconds: number): number => paperFrame(seconds * timeScale, fps);
   const hold = Math.max(1, Math.round(holdFrames));
   // إيقاع القص واللصق: وضعية الورق تثبت كل HoldFrames إطار.
   const motion = Math.floor(frame / hold) * hold;
@@ -240,7 +252,7 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
               lineHeight: 1.1,
             }}
           >
-            {PAPER.copy.title}
+            {copy.title}
           </div>
         </PaperPiece>
       </div>
@@ -330,7 +342,38 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
           filter: `drop-shadow(${micShadow.dx}px ${micShadow.dy}px ${micShadow.blur}px rgba(23,47,66,${micShadow.alpha}))`,
         }}
       >
-        <MicrophoneCutouts roughness={edgeRoughness} seedBase={900} />
+        {scene ? (
+          <PaperPiece
+            width={320}
+            height={420}
+            seed={911}
+            roughness={edgeRoughness}
+            fill={PAPER.palette.sheet}
+            shadow={{dx: 12, dy: 16, blur: 20, alpha: 0.26}}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                padding: 26 * s,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                direction: 'rtl',
+                fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                fontWeight: 600,
+                fontSize: 34 * s,
+                lineHeight: 1.45,
+                color: PAPER.palette.ink,
+                textAlign: 'center',
+              }}
+            >
+              {copy.caption}
+            </div>
+          </PaperPiece>
+        ) : (
+          <MicrophoneCutouts roughness={edgeRoughness} seedBase={900} />
+        )}
         <Tape width={170} height={62} rotate={-9} style={{left: 76, top: -18}} />
       </div>
 
@@ -367,6 +410,54 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
           <path d={tornRectPath(layout.scrap.w, layout.scrap.h, 1337, edgeRoughness)} fill="none" stroke={PAPER.palette.ink} strokeWidth={3} opacity={0.35} />
         </svg>
       </div>
+
+      {/* نقاط المشهد: قصاصات صغيرة بتقع على الطاولة واحدة ورا التانية. */}
+      {scene
+        ? copy.items.map((item, index) => (
+            <div
+              key={`${item}-${index}`}
+              style={{
+                position: 'absolute',
+                left: layout.scrap.x + index * (layout.scrap.w + 26),
+                top: layout.scrap.y - 40 - (1 - scrapFall) * (1500 + index * 140),
+                opacity: frame < settleStart ? 0 : 1,
+                width: layout.scrap.w,
+                height: layout.scrap.h,
+                transform: `rotate(${-12 + scrapFall * (18 + index * 5)}deg)`,
+                filter: `drop-shadow(${10 + (1 - scrapFall) * 60}px ${12 + (1 - scrapFall) * 80}px ${14 + (1 - scrapFall) * 40}px rgba(23,47,66,0.28))`,
+              }}
+            >
+              <PaperPiece
+                width={layout.scrap.w}
+                height={layout.scrap.h}
+                seed={1500 + index}
+                roughness={edgeRoughness}
+                fill={PAPER.palette.sheet}
+                shadow={{dx: 10, dy: 14, blur: 18, alpha: 0.24}}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 12 * s,
+                    direction: 'rtl',
+                    fontFamily: "'IBM Plex Sans Arabic', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 26 * s,
+                    lineHeight: 1.3,
+                    color: PAPER.palette.ink,
+                    textAlign: 'center',
+                  }}
+                >
+                  {item}
+                </div>
+              </PaperPiece>
+            </div>
+          ))
+        : null}
 
       {/* اسم الاستايل على شريط جانبي نظيف. */}
       {showStyleName ? (
