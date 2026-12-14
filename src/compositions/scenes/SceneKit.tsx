@@ -163,7 +163,8 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
             fontFamily: skin.font,
             fontSize: size,
             fontWeight: 700,
-            lineHeight: 1.1,
+            lineHeight: 1.3,
+            paddingTop: 10 * s,
             color: skin.ink,
             letterSpacing: '-0.02em',
             transform: `scale(${pulse})`,
@@ -314,7 +315,8 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
           flex: 1,
           display: 'grid',
           gridTemplateColumns: '1fr',
-          gridAutoRows: '1fr',
+          gridAutoRows: 'min-content',
+          alignContent: 'space-between',
           gap: 22 * s,
           paddingTop: 10 * s,
         }}
@@ -329,7 +331,7 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
                 display: 'flex',
                 alignItems: 'center',
                 gap: 26 * s,
-                padding: `${26 * s}px ${30 * s}px`,
+                padding: `${38 * s}px ${34 * s}px`,
                 overflow: 'hidden',
                 borderRadius: skin.radius * s,
                 background: skin.surface,
@@ -357,14 +359,14 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
               </span>
               <span
                 style={{
-                  width: 72 * s,
-                  height: 72 * s,
+                  width: 84 * s,
+                  height: 84 * s,
                   borderRadius: 18 * s,
                   background: skin.accent,
                   color: skin.onAccent,
                   fontFamily: skin.font,
                   fontWeight: 700,
-                  fontSize: 36 * s,
+                  fontSize: 40 * s,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -373,7 +375,7 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
               >
                 {index + 1}
               </span>
-              <span style={{fontFamily: skin.font, fontSize: 60 * s, fontWeight: 600, color: skin.ink, lineHeight: 1.3}}>
+              <span style={{fontFamily: skin.font, fontSize: 74 * s, fontWeight: 600, color: skin.ink, lineHeight: 1.35}}>
                 {item}
               </span>
             </div>
