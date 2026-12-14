@@ -161,6 +161,15 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
           {check?.ok && !check.format.audioCodec ? ' (المتصفح ده مش بيدعم ترميز الصوت، الفيديو هيطلع صامت)' : ''}
         </div>
 
+        {check?.ok ? (
+          <p className="small" style={{margin: 0}}>
+            <strong>الصيغة:</strong> {check.format.label} —{' '}
+            {check.format.extension === 'mp4'
+              ? 'المتصفح ده بيعرف يرمّز MP4/H.264، والملف هيتفتح على أي موبايل وعلى واتساب على طول.'
+              : 'المتصفح ده مش بيعرف يرمّز MP4/H.264، فهيطلع WebM وبيشتغل على الموبايل والكمبيوتر، بس واتساب ممكن ما يقبلوش — لو محتاج MP4 اعمله من الرندر على جهاز كمبيوتر تحت.'}
+          </p>
+        ) : null}
+
         {stage === 'rendering' ? (
           <div className="stack" style={{gap: 8}}>
             <div className="progress-track">
@@ -207,7 +216,10 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
               </span>
             </div>
             <p className="small">
-              الفيديو ده اتعمل في متصفحك دلوقتي. لو المتصفح مش بيدعم MP4، بيطلع WebM وبيشتغل على الموبايل والكمبيوتر.
+              طلع فعلاً <strong>{result.label}</strong> (ملف .{result.ext}) —{' '}
+              {result.ext === 'mp4'
+                ? 'ده اللي طلبناه والمتصفح قدر عليه.'
+                : 'لأن المتصفح ده مش بيدعم ترميز MP4/H.264؛ الملف شغال عادي، ومحتوى الفيديو نفسه مطابق للمعاينة.'}
             </p>
           </div>
         ) : null}
