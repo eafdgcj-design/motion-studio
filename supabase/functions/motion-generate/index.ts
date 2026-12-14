@@ -4,7 +4,7 @@
 // the project's Edge Function secrets (GEMINI_API_KEY). The key never reaches
 // the frontend, the repo, or any log line here.
 //
-// Deploy:  supabase functions deploy generate --project-ref <ref>
+// Deploy:  supabase functions deploy motion-generate --project-ref <ref>
 // Secrets: Dashboard -> Project -> Edge Functions -> Secrets
 //          GEMINI_API_KEY = <key from Google AI Studio>
 //          GEMINI_MODEL   = gemini-3.5-flash-lite   (optional override)
