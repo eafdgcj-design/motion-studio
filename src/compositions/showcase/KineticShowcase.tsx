@@ -2,20 +2,12 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ensureFonts} from '../fonts';
 import {KINETIC, defaultKineticContent, type KineticContent, type KineticFormat} from './kinetic.config';
-import type {Scene} from '../../schema/project';
-import {kineticFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type KineticShowcaseProps = {
   format?: KineticFormat;
   content?: KineticContent;
-  /** مشهد المستخدم: لو موجود، النصوص بتيجي منه مش من ملف الإعدادات. */
-  scene?: Scene;
-  /** مدة المشهد بالثواني: بتضغط خط البيتات (١٨ ثانية) على المدة دي. */
-  durationSeconds?: number;
-  /** اسم النمط على الكادر — بيتشال في فيديو المستخدم. */
-  showStyleName?: boolean;
   /** HeroScale: حجم كلمة التأكيد في قلب الكادر. */
   heroScale?: number;
   /** RevealFrames: زمن دخول السطر من تحت القناع. */
@@ -68,10 +60,7 @@ const MaskedLine: React.FC<{
 
 export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
   format = 'landscape',
-  content: contentProp = defaultKineticContent,
-  scene,
-  durationSeconds,
-  showStyleName = true,
+  content = defaultKineticContent,
   heroScale = KINETIC.controls.heroScale,
   revealFrames = KINETIC.controls.revealFrames,
   pauseFrames = KINETIC.controls.pauseFrames,
@@ -79,13 +68,10 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
   const frame = useCurrentFrame();
   const {width: W, height: H, fps} = useVideoConfig();
   const s = format === 'landscape' ? W / 1920 : W / 1080;
-  const content = scene ? kineticFromScene(scene) : contentProp;
-  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / KINETIC.durationSeconds) : 1;
 
-  const at = (seconds: number): number => Math.round(seconds * timeScale * fps);
+  const at = (seconds: number): number => Math.round(seconds * fps);
   const margin = W * 0.06;
-  const vertical = format === 'vertical';
-  const baseline = H * (vertical ? 0.62 : 0.72);
+  const baseline = H * 0.72;
 
   const growStart = at(KINETIC.beats.grow.start);
   const holdStart = at(KINETIC.beats.hold.start);
@@ -93,7 +79,7 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
 
   // الكلمة البطلة: في الركن 76، ثم في القلب بمساحة نحو ثلثي العرض.
   const cornerSize = KINETIC.type.corner * s;
-  const heroFit = Math.min(((vertical ? 0.92 : 0.66) * W) / (chars(content.hero) * 0.52), 700 * s) * heroScale;
+  const heroFit = Math.min((0.66 * W) / (chars(content.hero) * 0.52), 700 * s) * heroScale;
   const grow = interpolate(frame, [growStart, growStart + 12], [0, 1], {...CLAMP, easing: OUT});
   const heroSize = cornerSize + (heroFit - cornerSize) * grow;
   const widthB = estWidth(content.hero, heroFit);
@@ -125,15 +111,6 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
     ...CLAMP,
     easing: OUT,
   });
-
-  // المقاس الرأسي بيحط السطر فوق الكلمة والتأكيد تحتها، عشان مفيش سطرين
-  // بيتزاحموا على نفس خط الأساس لما العنوان يبقى طويل.
-  const whisperBottom = vertical ? H - (baseline - heroSize * 1.12) : H - baseline;
-  const whisperRight = vertical ? margin : W - (heroRight - heroWidth * 0.98);
-  const lessonBottom = vertical
-    ? H - (baseline - heroSize * 1.3 - whisperSize * 1.2)
-    : H - baseline - lessonSize * 1.35;
-  const accentBottom = vertical ? H - (baseline + silenceSize * 1.95) : H - baseline - silenceSize * 0.02;
 
   return (
     <AbsoluteFill style={{backgroundColor: KINETIC.palette.bg, overflow: 'hidden', direction: 'rtl'}}>
@@ -173,8 +150,8 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
       <div
         style={{
           position: 'absolute',
-          right: whisperRight,
-          bottom: whisperBottom,
+          right: W - (heroRight - heroWidth * 0.98),
+          bottom: H - baseline,
           opacity: whisperOut,
           transform: `translateX(${(1 - whisperIn) * 40 * s}px)`,
         }}
@@ -193,7 +170,7 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
         style={{
           position: 'absolute',
           right: W - heroRight,
-          bottom: lessonBottom,
+          bottom: H - baseline - lessonSize * 1.35,
           opacity: lessonOut,
         }}
       >
@@ -205,14 +182,14 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
         style={{
           position: 'absolute',
           right: margin + (1 - silenceShift) * 90 * s,
-          bottom: accentBottom,
+          bottom: H - baseline - silenceSize * 0.02,
           opacity: silenceShift,
         }}
       >
         <MaskedLine text={content.accent} size={silenceSize} color={KINETIC.palette.accent} weight={700} progress={silenceIn} />
       </div>
 
-      {showStyleName && styleNameOpacity > 0 ? (
+      {styleNameOpacity > 0 ? (
         <div
           style={{
             position: 'absolute',

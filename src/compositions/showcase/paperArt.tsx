@@ -142,11 +142,21 @@ export const PaperPiece: React.FC<{
           </clipPath>
         </defs>
         <path d={path} fill={fill} />
-        <g clipPath={`url(#${clipId})`}>
-          <rect width={width} height={height} filter="url(#paper-grain)" opacity={grainOpacity} />
-          <rect width={width} height={height} filter="url(#paper-fibers)" opacity={0.35} />
-        </g>
       </svg>
+      {/* حبيبات الورق بتترسم بتدرجات CSS مش بفلتر SVG: فلتر feTurbulence بيضيع
+          في تصدير المتصفح وبيحط طبقة غامقة فوق الكادر. */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          clipPath: `url(#${clipId})`,
+          backgroundImage:
+            'radial-gradient(rgba(23,47,66,0.10) 0.9px, transparent 1.1px), repeating-linear-gradient(93deg, rgba(255,255,255,0.30) 0 1px, transparent 1px 6px)',
+          backgroundSize: '3px 3px, auto',
+          opacity: grainOpacity * 0.55,
+          pointerEvents: 'none',
+        }}
+      />
       <div style={{position: 'absolute', inset: 0}}>{children}</div>
     </div>
   );

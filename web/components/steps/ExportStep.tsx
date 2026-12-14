@@ -48,7 +48,7 @@ export const ExportStep: React.FC<Props> = ({project}) => {
           </div>
           <div className="status-row">
             <span className="label">المقاس والسرعة</span>
-            <span className="mono">
+            <span className="mono" dir="ltr">
               {project.format.width}×{project.format.height} · {project.format.fps}fps · {totalFrames(project)} إطار
             </span>
           </div>

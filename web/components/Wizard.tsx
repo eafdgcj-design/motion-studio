@@ -89,7 +89,10 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
             <Preview project={project} autoPlay />
             <div className="row between" style={{marginTop: 12}}>
               <span className="small">
-                {style?.name ?? project.styleId} · {project.format.width}×{project.format.height}
+                {style?.name ?? project.styleId} ·{' '}
+                <span dir="ltr">
+                  {project.format.width}×{project.format.height}
+                </span>
               </span>
               <span className="small">{totalSeconds(project).toFixed(1)}s</span>
             </div>

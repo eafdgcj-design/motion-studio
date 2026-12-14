@@ -2,7 +2,6 @@ import React from 'react';
 import {Composition} from 'remotion';
 import {Demo} from './Demo';
 import {ProjectVideo} from './compositions/ProjectVideo';
-import {StyledVideo} from './compositions/StyledVideo';
 import {sampleProject} from './sample';
 import type {Project} from './schema/project';
 import {totalFrames} from './schema/project';
@@ -142,24 +141,6 @@ export const RemotionRoot: React.FC = () => {
         calculateMetadata={({props}) => {
           const vertical = (props as DoodleShowcaseProps).format === 'vertical';
           return {width: vertical ? 1080 : 1920, height: vertical ? 1920 : 1080};
-        }}
-      />
-      <Composition
-        id="StyledProject"
-        component={StyledVideo}
-        durationInFrames={totalFrames(sampleProject)}
-        fps={sampleProject.format.fps}
-        width={sampleProject.format.width}
-        height={sampleProject.format.height}
-        defaultProps={{project: sampleProject}}
-        calculateMetadata={({props}) => {
-          const project = props.project as Project;
-          return {
-            durationInFrames: totalFrames(project),
-            fps: project.format.fps,
-            width: project.format.width,
-            height: project.format.height,
-          };
         }}
       />
       <Composition

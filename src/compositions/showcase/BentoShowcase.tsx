@@ -2,18 +2,12 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ensureFonts} from '../fonts';
 import {BENTO, bentoFrame, type BentoFormat} from './bento.config';
-import type {Scene} from '../../schema/project';
-import {bentoFromScene} from './sceneMap';
 
 ensureFonts();
 
 export type BentoShowcaseProps = {
   /** 1920×1080 or 1080×1920 — the same beats, re-flowed. */
   format?: BentoFormat;
-  /** مشهد المستخدم: العنوان هو البرومبت اللي بيتكتب، والنقاط هي الشرائح. */
-  scene?: Scene;
-  /** مدة المشهد بالثواني: بتضغط خط البيتات على المدة دي. */
-  durationSeconds?: number;
   /** ActiveSpan: columns the active side gets. Both sides always sum to 12. */
   activeSpan?: number;
   /** Gutter: the gap between grid cells, in px. */
@@ -385,8 +379,6 @@ const Cursor: React.FC<{x: number; y: number; s: number; press: number; opacity:
 
 export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
   format = 'landscape',
-  scene,
-  durationSeconds,
   activeSpan = BENTO.controls.activeSpan,
   gutter = BENTO.controls.gutter,
   reflowFrames = BENTO.controls.reflowFrames,
@@ -398,11 +390,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
   const s = format === 'landscape' ? width / 1920 : width / 1080;
   const grid = buildGrid(width, height, format, gutter);
 
-  const copy = scene
-    ? bentoFromScene(scene)
-    : {prompt: BENTO.copy.prompt, caption: BENTO.copy.prompt, chips: [] as string[], bigNumber: ''};
-  const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / BENTO.durationSeconds) : 1;
-  const at = (seconds: number): number => bentoFrame(seconds * timeScale, fps);
+  const at = (seconds: number): number => bentoFrame(seconds, fps);
   const voicePress = at(BENTO.beats.voice.start);
   const previewPress = at(BENTO.beats.expand.start);
   // المؤشر يسبق تغير الحالة: الضغط الأول، وبعده إعادة الترتيب.
@@ -461,9 +449,9 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
 
   // سطر البرومبت يظهر حقيقي ومقروء داخل بطاقة السكريبت.
   const promptChars = Math.round(
-    interpolate(frame, [at(3.2), at(5.4)], [0, copy.prompt.length], {...CLAMP, easing: Easing.out(Easing.cubic)}),
+    interpolate(frame, [at(3.2), at(5.4)], [0, BENTO.copy.prompt.length], {...CLAMP, easing: Easing.out(Easing.cubic)}),
   );
-  const typed = copy.prompt.slice(0, promptChars);
+  const typed = BENTO.copy.prompt.slice(0, promptChars);
   const caretBlink = frame < at(BENTO.beats.prompt.start)
     ? Math.sin((frame - 12) / 5.5) > -0.2
     : Math.sin(frame / 6) > -0.3;
@@ -527,21 +515,6 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <span>{typed}</span>
           <Caret s={s} visible={caretBlink && frame < at(BENTO.beats.voice.start)} />
         </div>
-        {copy.bigNumber ? (
-          <div
-            style={{
-              marginTop: 22 * s,
-              fontFamily: BENTO.type.display,
-              fontSize: BENTO.type.title * s,
-              fontWeight: 700,
-              color: BENTO.palette.active,
-              lineHeight: 1.1,
-              direction: 'rtl',
-            }}
-          >
-            {copy.bigNumber}
-          </div>
-        ) : null}
         <div style={{marginTop: 28 * s, display: 'flex', flexDirection: 'column', gap: 18 * s}}>
           {[0.92, 0.78, 0.86, 0.62].map((w, index) => (
             <div
@@ -558,7 +531,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
         </div>
         {/* في المقاس الرأسي البطاقة بتضيق، فالشرايط دي بتتقص — فبنخفيها. */}
         <div style={{marginTop: 'auto', display: format === 'vertical' ? 'none' : 'flex', gap: 14 * s}}>
-          {(copy.chips.length > 0 ? copy.chips.slice(0, 3).map((_, index) => index) : [0, 1, 2]).map((index) => (
+          {[0, 1, 2].map((index) => (
             <div
               key={index}
               style={{
@@ -572,7 +545,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
                 opacity: 0.9 - index * 0.2,
               }}
             >
-              {copy.chips[index] ?? `سيناريو ${index + 1}`}
+              {`سيناريو ${index + 1}`}
             </div>
           ))}
         </div>
@@ -681,7 +654,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
           <VideoStill
             s={s}
             radius={20}
-            caption={copy.caption || copy.prompt}
+            caption={BENTO.copy.prompt}
             progress={stillProgress}
           />
         </div>
