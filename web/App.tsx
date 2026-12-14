@@ -41,7 +41,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('route');
     if (param === 'styles' || param === 'projects' || param === 'settings') {
-      setRoute({name: param});
+      setRoute({name: param} as Route);
     }
   }, []);
 
