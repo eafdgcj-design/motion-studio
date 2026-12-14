@@ -93,9 +93,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
           temperature: 0.9,
           responseMimeType: 'application/json',
           maxOutputTokens: 2048,
-          // No thinking pass: this is a short copywriting task, and a thought
-          // part would sit next to the JSON and break parsing.
-          thinkingConfig: {thinkingBudget: 0},
         },
       }),
     },
@@ -106,7 +103,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // Log the status only: the body can echo request content.
     console.error(`gemini ${upstream.status} ${detail.slice(0, 200)}`);
     if (upstream.status === 429) return fail('upstream_quota', 'حصة Gemini خلصت مؤقتًا. جرب بعد شوية.', 429);
-    if (upstream.status === 400 || upstream.status === 403) {
+    if (upstream.status === 400) {
+      return fail('upstream_request', 'Gemini رفض شكل الطلب. راجع إعدادات الموديل.', 502);
+    }
+    if (upstream.status === 401 || upstream.status === 403) {
       return fail('upstream_key', 'المفتاح مرفوض من Gemini. اتأكد إنه صح ومفعّل.', 502);
     }
     return fail('upstream_error', `Gemini رجّع خطأ (${upstream.status}).`, 502);
