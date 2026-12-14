@@ -9,7 +9,13 @@
 //          GEMINI_API_KEY = <key from Google AI Studio>
 //          GEMINI_MODEL   = gemini-3.5-flash-lite   (optional override)
 
-const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
+// Free-tier flash models get congested; walk down a short chain instead of
+// failing the request on the first UNAVAILABLE.
+const MODEL_CHAIN: string[] = [
+  Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-lite-latest',
+].filter((model, index, all) => all.indexOf(model) === index);
 const API_KEY = Deno.env.get('GEMINI_API_KEY');
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? '*';
 
@@ -82,34 +88,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
   }
 
-  const upstream = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
-      body: JSON.stringify({
-        contents: [{role: 'user', parts: [{text: `${PROMPT}\n\nالفكرة: ${idea}`}]}],
-        generationConfig: {
-          temperature: 0.9,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 2048,
+  let upstream: Response | null = null;
+  let usedModel = MODEL_CHAIN[0];
+  for (const model of MODEL_CHAIN) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
+          body: JSON.stringify({
+            contents: [{role: 'user', parts: [{text: `${PROMPT}\n\nالفكرة: ${idea}`}]}],
+            generationConfig: {temperature: 0.9, responseMimeType: 'application/json', maxOutputTokens: 2048},
+          }),
         },
-      }),
-    },
-  );
-
-  if (!upstream.ok) {
-    const detail = await upstream.text();
-    // Log the status only: the body can echo request content.
-    console.error(`gemini ${upstream.status} ${detail.slice(0, 200)}`);
-    if (upstream.status === 429) return fail('upstream_quota', 'حصة Gemini خلصت مؤقتًا. جرب بعد شوية.', 429);
-    if (upstream.status === 400) {
-      return fail('upstream_request', 'Gemini رفض شكل الطلب. راجع إعدادات الموديل.', 502);
+      );
+      upstream = response;
+      usedModel = model;
+      if (response.ok) break;
+      if (response.status === 400 || response.status === 401 || response.status === 403) break;
+      await new Promise((resolve) => setTimeout(resolve, 700));
     }
-    if (upstream.status === 401 || upstream.status === 403) {
+    if (upstream?.ok) break;
+    if (upstream && (upstream.status === 400 || upstream.status === 401 || upstream.status === 403)) break;
+  }
+
+  if (!upstream || !upstream.ok) {
+    const status = upstream?.status ?? 0;
+    const detail = upstream ? await upstream.text() : '';
+    console.error(`gemini ${status} ${detail.slice(0, 200)}`);
+    if (status === 400) return fail('upstream_request', 'Gemini رفض شكل الطلب. راجع إعدادات الموديل.', 502);
+    if (status === 401 || status === 403) {
       return fail('upstream_key', 'المفتاح مرفوض من Gemini. اتأكد إنه صح ومفعّل.', 502);
     }
-    return fail('upstream_error', `Gemini رجّع خطأ (${upstream.status}).`, 502);
+    if (status === 429) return fail('upstream_quota', 'حصة Gemini خلصت مؤقتًا. جرب بعد شوية.', 429);
+    return fail('upstream_unavailable', 'موديلات Gemini مشغولة دلوقتي. جرب تاني بعد شوية.', 503);
   }
 
   const data = await upstream.json();
@@ -134,5 +147,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const scripts = Array.isArray(parsed.scripts) ? parsed.scripts : null;
   if (!scripts || scripts.length === 0) return fail('bad_model_output', 'رد الموديل مفيهوش سيناريوهات.', 502);
 
-  return json({scripts, model: MODEL});
+  return json({scripts, model: usedModel});
 });
