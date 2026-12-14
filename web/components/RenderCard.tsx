@@ -157,7 +157,8 @@ export const RenderCard: React.FC<{project: Project}> = ({project}) => {
         </div>
 
         <div className="small">
-          {totalSeconds(project).toFixed(1)} ثانية · {frames} إطار · بدون صوت
+          {totalSeconds(project).toFixed(1)} ثانية · {frames} إطار · مؤثرات صوتية مع الحركة
+          {check?.ok && !check.format.audioCodec ? ' (المتصفح ده مش بيدعم ترميز الصوت، الفيديو هيطلع صامت)' : ''}
         </div>
 
         {stage === 'rendering' ? (
