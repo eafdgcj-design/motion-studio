@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import type {Project, Script} from '../../../src/schema/project';
 import {scenesFromScript} from '../../../src/schema/project';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
+import {generateWithGemini, isGeminiConfigured} from '../../lib/geminiClient';
 import {Badge, Button, Card, Field, SectionTitle} from '../ui';
 
 type Props = {
@@ -22,12 +23,29 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   const run = async (): Promise<void> => {
     setLoading(true);
     setNotice('');
-    const result = await generateScripts(idea, apiKey);
-    setScripts(result.scripts);
-    setSource(result.source);
-    setNotice(result.notice);
-    setLoading(false);
-    update((current) => ({...current, idea}));
+    try {
+      if (isGeminiConfigured()) {
+        const live = await generateWithGemini(idea);
+        if (live.ok) {
+          setScripts(live.scripts);
+          setSource('gemini');
+          setNotice(`اتولّد بـ Gemini (${live.model}).`);
+          return;
+        }
+        const demo = await generateScripts(idea, '');
+        setScripts(demo.scripts);
+        setSource('demo');
+        setNotice(`Gemini مش متاح دلوقتي (${live.code}): ${live.message} دي اقتراحات الوضع التجريبي.`);
+        return;
+      }
+      const demo = await generateScripts(idea, '');
+      setScripts(demo.scripts);
+      setSource('demo');
+      setNotice(demo.notice);
+    } finally {
+      setLoading(false);
+      update((current) => ({...current, idea}));
+    }
   };
 
   const choose = (script: Script): void => {
@@ -47,7 +65,13 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
         <SectionTitle
           title="فكرة الفيديو"
           subtitle="اكتب الفكرة بجملة واحدة واضحة. بعدين اختار سيناريو من الاقتراحات."
-          badge={apiKey ? <Badge tone="ready">Gemini متاح</Badge> : <Badge tone="demo">وضع تجريبي</Badge>}
+          badge={
+            isGeminiConfigured() ? (
+              <Badge tone="ready">Gemini حقيقي</Badge>
+            ) : (
+              <Badge tone="demo">وضع تجريبي</Badge>
+            )
+          }
         />
         <Field label="الفكرة" hint="مثال: إعلان لسكن طلابي في دمنهور قريب من الجامعة">
           <textarea
@@ -61,11 +85,11 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           <Button variant="primary" onClick={() => void run()} disabled={loading || idea.trim().length < 3}>
             {loading ? 'بيشتغل…' : 'اقترح ٣ سيناريوهات'}
           </Button>
-          {!apiKey ? (
-            <Button variant="ghost" onClick={onOpenSettings} small>
-              ضيف مفتاح Gemini
-            </Button>
-          ) : null}
+          {isGeminiConfigured() ? null : (
+            <span className="small">
+              التوليد الحقيقي بيتظبط من إعدادات الخادم — المفتاح مش بيتكتب في الموقع.
+            </span>
+          )}
         </div>
         {notice ? (
           <div className={`notice ${source === 'gemini' ? 'info' : 'demo'}`} style={{marginTop: 14}}>
