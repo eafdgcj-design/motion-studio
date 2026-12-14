@@ -67,10 +67,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return fail('rate_limited', 'طلبات كتير في وقت قصير. استنى شوية وجرب تاني.', 429);
 
-  if (!API_KEY) {
-    return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
-  }
-
   let payload: {idea?: unknown; language?: unknown};
   try {
     payload = await req.json();
@@ -81,6 +77,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const idea = typeof payload.idea === 'string' ? payload.idea.trim() : '';
   if (idea.length < 3) return fail('invalid_request', 'الفكرة قصيرة أوي.', 400);
   if (idea.length > MAX_IDEA_CHARS) return fail('invalid_request', `الفكرة أطول من ${MAX_IDEA_CHARS} حرف.`, 400);
+
+  if (!API_KEY) {
+    return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
+  }
 
   const upstream = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
