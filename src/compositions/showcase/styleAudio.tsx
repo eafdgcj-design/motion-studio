@@ -1,5 +1,8 @@
 import React from 'react';
-import {Audio, Sequence, staticFile} from 'remotion';
+import {Sequence, staticFile} from 'remotion';
+// @remotion/web-renderer بيرفض <Html5Audio>؛ حزمة media هي اللي بتشتغل
+// في التصدير من المتصفح وفي الـCLI بنفس الكود.
+import {Audio} from '@remotion/media';
 import type {StyleId} from '../../schema/project';
 
 /**
