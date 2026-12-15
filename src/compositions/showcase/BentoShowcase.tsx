@@ -403,8 +403,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
     : {prompt: BENTO.copy.prompt, caption: BENTO.copy.prompt, chips: [] as string[], bigNumber: ''};
   const timeScale = durationSeconds ? Math.max(0.15, durationSeconds / BENTO.durationSeconds) : 1;
   const at = (seconds: number): number => bentoFrame(seconds * timeScale, fps);
-  const voicePress = at(BENTO.beats.voice.start);
-  const previewPress = at(BENTO.beats.expand.start);
+  const voicePress = at(scene ? 4.2 : BENTO.beats.voice.start);
+  const previewPress = at(scene ? 10 : BENTO.beats.expand.start);
   // المؤشر يسبق تغير الحالة: الضغط الأول، وبعده إعادة الترتيب.
   const pressLead = Math.round(0.18 * fps);
   const reflowStart = voicePress + pressLead;
@@ -461,7 +461,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
 
   // سطر البرومبت يظهر حقيقي ومقروء داخل بطاقة السكريبت.
   const promptChars = Math.round(
-    interpolate(frame, [at(3.2), at(5.4)], [0, copy.prompt.length], {...CLAMP, easing: Easing.out(Easing.cubic)}),
+    interpolate(frame, [at(scene ? 0.8 : 3.2), at(scene ? 2.6 : 5.4)], [0, copy.prompt.length], {...CLAMP, easing: Easing.out(Easing.cubic)}),
   );
   const typed = copy.prompt.slice(0, promptChars);
   const caretBlink = frame < at(BENTO.beats.prompt.start)
@@ -469,10 +469,10 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
     : Math.sin(frame / 6) > -0.3;
 
   // الموجة: تتحرك مع التحضير، وتستقر في 11–15 ث.
-  const waveSettle = interpolate(frame, [at(BENTO.beats.preview.start), at(15)], [0, 1], CLAMP);
-  const waveProgress = interpolate(frame, [at(BENTO.beats.preview.start), at(15)], [0, 1], CLAMP);
+  const waveSettle = interpolate(frame, [at(scene ? 7 : BENTO.beats.preview.start), at(scene ? 10 : 15)], [0, 1], CLAMP);
+  const waveProgress = interpolate(frame, [at(scene ? 7 : BENTO.beats.preview.start), at(scene ? 10 : 15)], [0, 1], CLAMP);
 
-  const stillProgress = interpolate(frame, [at(BENTO.beats.preview.start), at(12.4)], [0, 1], {...CLAMP, easing: SOFT});
+  const stillProgress = interpolate(frame, [at(scene ? 6.5 : BENTO.beats.preview.start), at(scene ? 8.5 : 12.4)], [0, 1], {...CLAMP, easing: SOFT});
   const styleNameOpacity = interpolate(frame, [at(16.2), at(17.2)], [0, 1], CLAMP);
 
   const dimmed = (which: Hero): number => {
@@ -501,8 +501,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
     <AbsoluteFill style={{backgroundColor: BENTO.palette.bg, direction: 'rtl'}}>
       <Card
         rect={scriptRect}
-        title={BENTO.copy.script}
-        status={{label: BENTO.copy.statusReady, tone: 'done'}}
+        title={scene ? 'الفكرة' : BENTO.copy.script}
+        status={scene ? undefined : {label: BENTO.copy.statusReady, tone: 'done'}}
         s={s}
         opacity={dimmed('script')}
         zIndex={10}
@@ -536,13 +536,23 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
               fontWeight: 700,
               color: BENTO.palette.active,
               lineHeight: 1.1,
-              direction: 'rtl',
+              direction: 'ltr',
+              textAlign: 'right',
             }}
           >
             {copy.bigNumber}
           </div>
         ) : null}
-        <div style={{marginTop: 28 * s, display: 'flex', flexDirection: 'column', gap: 18 * s}}>
+        {scene && copy.chips.length > 0 ? (
+          <div style={{marginTop: 24 * s, display: 'flex', flexWrap: 'wrap', gap: 12 * s}}>
+            {copy.chips.map((chip) => (
+              <span key={chip} style={{padding: `${10 * s}px ${20 * s}px`, borderRadius: 999, background: BENTO.palette.activeTint, border: `${BENTO.borderWidth * s}px solid ${BENTO.palette.border}`, fontFamily: BENTO.type.display, fontSize: BENTO.type.detail * s, fontWeight: 600, color: BENTO.palette.active}}>
+                {chip}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <div style={{marginTop: 28 * s, display: scene ? 'none' : 'flex', flexDirection: 'column', gap: 18 * s}}>
           {[0.92, 0.78, 0.86, 0.62].map((w, index) => (
             <div
               key={index}
@@ -580,8 +590,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
 
       <Card
         rect={voiceRect}
-        title={BENTO.copy.voice}
-        status={voiceStatus}
+        title={scene ? 'التفاصيل' : BENTO.copy.voice}
+        status={scene ? undefined : voiceStatus}
         s={s}
         active={hero === 'voice'}
         opacity={dimmed('voice')}
@@ -599,6 +609,32 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             transformOrigin: 'center',
           }}
         >
+          {scene && copy.chips.length === 0 ? (
+            <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18 * s, textAlign: 'center'}}>
+              {copy.bigNumber ? (
+                <div style={{fontFamily: BENTO.type.display, fontSize: 150 * s, fontWeight: 800, color: BENTO.palette.active, lineHeight: 1.05, direction: 'ltr'}}>{copy.bigNumber}</div>
+              ) : null}
+              <div style={{fontFamily: BENTO.type.display, fontSize: BENTO.type.body * s, fontWeight: 600, color: BENTO.palette.ink, lineHeight: 1.45}}>
+                {copy.caption}
+              </div>
+            </div>
+          ) : scene && copy.chips.length > 0 ? (
+            <div style={{display: 'flex', flexDirection: 'column', gap: 16 * s}}>
+              {copy.chips.map((chip, index) => {
+                const rowIn = interpolate(frame, [at(4.6) + index * 6, at(5.4) + index * 6], [0, 1], CLAMP);
+                return (
+                  <div key={chip} style={{display: 'flex', alignItems: 'center', gap: 16 * s, opacity: rowIn, transform: `translateY(${(1 - rowIn) * 16 * s}px)`}}>
+                    <span style={{width: 44 * s, height: 44 * s, borderRadius: 999, background: BENTO.palette.active, color: BENTO.palette.onActive, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: BENTO.type.display, fontSize: 26 * s, fontWeight: 700, flexShrink: 0}}>
+                      {index + 1}
+                    </span>
+                    <span style={{fontFamily: BENTO.type.display, fontSize: BENTO.type.body * s, fontWeight: 600, color: BENTO.palette.ink, lineHeight: 1.35}}>
+                      {chip}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <Waveform
             width={Math.max(80, voiceInner.w - 8 * s)}
             height={Math.max(48, Math.min(voiceInner.h * 0.5, 220 * s))}
@@ -608,6 +644,7 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
             bars={Math.round(lerp(26, 54, reflow))}
             live={hero === 'voice'}
           />
+          )}
           <div
             style={{
               height: 6 * s,
@@ -630,8 +667,8 @@ export const BentoShowcase: React.FC<BentoShowcaseProps> = ({
 
       <Card
         rect={previewRect}
-        title={BENTO.copy.preview}
-        status={previewStatus}
+        title={scene ? 'النتيجة' : BENTO.copy.preview}
+        status={scene ? undefined : previewStatus}
         s={s}
         active={frame >= previewPress}
         opacity={1}

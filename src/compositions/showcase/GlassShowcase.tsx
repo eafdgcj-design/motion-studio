@@ -98,8 +98,8 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
 
   const edgeIntro = interpolate(frame, [at(3.2), at(3.9)], [0, 1], {...CLAMP, easing: SOFT});
   const edgeOut = interpolate(frame, [at(5.8), at(6.3)], [1, 0], CLAMP);
-  const labelsIn = interpolate(frame, [at(11.2), at(11.9)], [0, 1], {...CLAMP, easing: SOFT});
-  const labelsOut = interpolate(frame, [at(13.8), at(14.2)], [1, 0], CLAMP);
+  const labelsIn = interpolate(frame, [at(scene ? 8.6 : 11.2), at(scene ? 9.4 : 11.9)], [0, 1], {...CLAMP, easing: SOFT});
+  const labelsOut = interpolate(frame, [at(scene ? 14.6 : 13.8), at(scene ? 15.2 : 14.2)], [1, 0], CLAMP);
 
   const scale = Math.min((W * 0.34) / 2.08, (H * 0.44) / 2.4) * zoom;
   /** نفس الإسقاط لكن بمقياس البكسل، عشان سماكات الخطوط تفضل ثابتة. */
@@ -144,7 +144,7 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
     {text: content.coreLabel, z: coreTop + coreLift, target: P(halfW, 0, coreTop + coreLift)},
     {text: content.baseLabel, z: baseTop, target: P(halfW, 0, baseTop)},
   ];
-  const labelX = W * 0.78;
+  const labelX = format === 'landscape' ? W * 0.78 : W * 0.64;
 
   return (
     <AbsoluteFill style={{backgroundColor: GLASS.palette.night, overflow: 'hidden', direction: 'rtl'}}>
@@ -324,11 +324,14 @@ export const GlassShowcase: React.FC<GlassShowcaseProps> = ({
                 position: 'absolute',
                 left: labelX + 14 * s,
                 top: originY + label.target.Y - 26 * s,
+                width: W - labelX - 40 * s,
                 fontFamily: "'IBM Plex Sans Arabic'",
-                fontSize: 38 * s,
+                fontSize: (format === 'landscape' ? 38 : 34) * s,
                 fontWeight: 600,
+                lineHeight: 1.3,
                 color: GLASS.palette.ivory,
-                whiteSpace: 'nowrap',
+                direction: 'rtl',
+                textAlign: 'right',
               }}
             >
               {label.text}

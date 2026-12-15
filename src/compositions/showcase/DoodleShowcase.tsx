@@ -241,9 +241,9 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
 
   const questionIn = interpolate(scaledFrame, [6, 20], [0, 1], CLAMP);
   const farNoteIn = interpolate(scaledFrame, [6.1 * fps, 6.5 * fps], [0, 1], CLAMP);
-  const successIn = interpolate(scaledFrame, [16 * fps, 16.6 * fps], [0, 1], CLAMP);
+  const successIn = interpolate(scaledFrame, [(scene ? 13.2 : 16) * fps, (scene ? 13.9 : 16.6) * fps], [0, 1], CLAMP);
   const labelIn = interpolate(scaledFrame, [9.1 * fps, 9.5 * fps], [0, 1], CLAMP);
-  const sketchDim = interpolate(scaledFrame, [7 * fps, 8 * fps], [1, 0.35], CLAMP);
+  const sketchDim = interpolate(scaledFrame, [7 * fps, 8 * fps], [1, scene ? 0.92 : 0.35], CLAMP);
 
   return (
     <AbsoluteFill style={{backgroundColor: DOODLE.palette.paper, overflow: 'hidden', direction: 'rtl'}}>
@@ -392,13 +392,13 @@ export const DoodleShowcase: React.FC<DoodleShowcaseProps> = ({
           opacity: interpolate(scaledFrame, [3 * fps, 3.6 * fps], [0, 1], CLAMP) * sketchDim,
           fontFamily: DOODLE.type.display,
           fontSize: DOODLE.type.script * s,
-          fontWeight: 500,
-          color: DOODLE.palette.inkSoft,
+          color: scene ? DOODLE.palette.ink : DOODLE.palette.inkSoft,
+          fontWeight: scene ? 600 : 500,
           whiteSpace: 'nowrap',
         }}
       >
         {content.scriptLines.map((lineText, index) => (
-          <span key={index} style={{opacity: 0.9 - index * 0.2}}>
+          <span key={index} style={{opacity: scene ? 1 - index * 0.08 : 0.9 - index * 0.2}}>
             {lineText}
           </span>
         ))}

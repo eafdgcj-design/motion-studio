@@ -32,11 +32,23 @@ const first = (items: string[], index: number, fallback = ''): string => clean(i
 
 export const kineticFromScene = (scene: Scene): KineticContent => {
   const items = scene.items.map(clean).filter(Boolean);
+  // مشهد الدعوة: وسيلة التواصل (subtitle) هي الضربة الأخيرة اللي بتفضل
+  // على الشاشة، مش همسة بتختفي في النص — الرابط لازم يفضل مقروء لآخر فريم.
+  if (scene.type === 'cta' && clean(scene.subtitle)) {
+    return {
+      hero: keyword(scene.title),
+      whisper: rest(scene.title) || first(items, 0),
+      lesson: first(items, 0) || rest(scene.title),
+      accent: clean(scene.subtitle),
+      styleName: 'Kinetic Typography',
+      styleNameAr: 'تايبوغرافي حركي',
+    };
+  }
   return {
     hero: keyword(scene.title),
     whisper: clean(scene.subtitle) || rest(scene.title) || first(items, 0),
     lesson: first(items, 0) || rest(scene.title),
-    accent: clean(scene.bigNumber) || first(items, 1) || keyword(scene.title, 1),
+    accent: clean(scene.bigNumber) || first(items, 1) || words(scene.title).slice(-1)[0] || keyword(scene.title, 1),
     styleName: 'Kinetic Typography',
     styleNameAr: 'تايبوغرافي حركي',
   };
@@ -55,7 +67,7 @@ export type BentoSceneContent = {
 
 export const bentoFromScene = (scene: Scene): BentoSceneContent => ({
   prompt: clean(scene.title),
-  caption: clean(scene.subtitle) || scene.items.map(clean).filter(Boolean).join(' · '),
+  caption: clean(scene.subtitle) || clean(scene.bigNumber) || first(scene.items.map(clean).filter(Boolean), 0) || clean(scene.title),
   chips: scene.items.map(clean).filter(Boolean).slice(0, 4),
   bigNumber: clean(scene.bigNumber),
 });
@@ -72,13 +84,19 @@ export const paperFromScene = (scene: Scene): PaperSceneContent => ({
   items: scene.items.map(clean).filter(Boolean).slice(0, 3),
 });
 
-/** رقم في آخر النص: «كشف الأسنان 120» → {name: 'كشف الأسنان', value: 120}. */
+/** أرقام عربية مشرقية/مغربية -> قيمة: «الجامعة ٣ دقايق» -> {name:'الجامعة', value:3}. */
+const DIGITS: Record<string, string> = {
+  '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9',
+  '۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9',
+};
 const splitNumber = (text: string): {name: string; value: number} => {
-  const found = clean(text).match(/(-?\d+(?:[.,]\d+)?)\s*%?$/);
-  if (!found) return {name: clean(text), value: 0};
-  const value = Number(found[1].replace(',', '.'));
-  const name = clean(text).slice(0, found.index ?? 0).replace(/[-–—:،]\s*$/, '').trim();
-  return {name: name || clean(text), value: Number.isFinite(value) ? Math.abs(value) : 0};
+  const found = clean(text).match(/([0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?)/);
+  if (!found || found.index === undefined) return {name: clean(text), value: 0};
+  const normalized = [...found[1]].map((ch) => DIGITS[ch] ?? ch).join('').replace('٫', '.').replace(',', '.');
+  const value = Number(normalized);
+  const before = clean(text).slice(0, found.index).replace(/[-–—:،]\s*$/, '').trim();
+  const after = clean(text).slice(found.index + found[1].length).replace(/^[-–—:،%٪x×]\s*/, '').trim();
+  return {name: before || after || clean(text), value: Number.isFinite(value) ? Math.abs(value) : 0};
 };
 
 /**
@@ -116,11 +134,12 @@ export const documentaryFromScene = (scene: Scene, base: DocContent): DocContent
     ...base,
     question: clean(scene.title),
     records,
-    conclusion: clean(scene.subtitle) || clean(scene.bigNumber),
-    source: hasValues ? base.source : '',
-    keyLabel: hasValues ? base.keyLabel : 'مساحات متساوية — مفيش أرقام في المشهد',
-    disclaimer: hasValues ? base.disclaimer : 'مشهد توضيحي • مفيش أرقام في المشهد',
-    unit: hasValues ? base.unit : '',
+    conclusion: clean(scene.subtitle) || clean(scene.bigNumber) || clean(scene.title),
+    // مفيش نصوص مثال العرض في فيديو المستخدم.
+    source: '',
+    keyLabel: hasValues ? 'مساحة الدائرة = القيمة' : 'مساحات متساوية',
+    disclaimer: '',
+    unit: '',
   };
 };
 
@@ -128,10 +147,10 @@ export const glassFromScene = (scene: Scene): GlassContent => {
   const items = scene.items.map(clean).filter(Boolean);
   return {
     title: clean(scene.title),
-    edgeLabel: clean(scene.bigNumber) || clean(scene.subtitle) || first(items, 3, 'الحافة'),
-    capLabel: first(items, 0, 'الغطاء'),
-    coreLabel: first(items, 1, 'القلب'),
-    baseLabel: first(items, 2, 'القاعدة'),
+    edgeLabel: clean(scene.bigNumber) || clean(scene.subtitle) || keyword(scene.title, 1),
+    capLabel: first(items, 0) || keyword(scene.title, 1),
+    coreLabel: first(items, 1) || first(words(scene.subtitle), 0) || keyword(scene.title, 1),
+    baseLabel: first(items, 2) || clean(scene.subtitle) || keyword(scene.title, 1),
     styleName: '3D Glass & Isometric',
     styleNameAr: 'زجاج ثلاثي الأبعاد',
   };
@@ -143,9 +162,9 @@ export const doodleFromScene = (scene: Scene): DoodleContent => {
   return {
     question: clean(scene.title),
     scriptLines: lines.length > 0 ? lines : [clean(scene.title)],
-    buttonLabel: clean(scene.bigNumber) || 'اسمع',
-    farNote: 'بعيد',
-    successNote: 'الضغطة وصلت',
+    buttonLabel: clean(scene.bigNumber) || (scene.type === 'cta' ? keyword(scene.title, 2) : 'ابدأ'),
+    farNote: scene.type === 'cta' ? '' : 'بعيد',
+    successNote: clean(scene.subtitle) || 'تمام، وصلت',
     styleName: 'Doodle & UI Sketch',
     styleNameAr: 'اسكتش ورقي',
   };

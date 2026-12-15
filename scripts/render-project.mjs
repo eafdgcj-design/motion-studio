@@ -77,10 +77,12 @@ const args = [
   'remotion',
   'render',
   'src/index.ts',
-  'Project',
+  'StyledProject',
   outputPath,
   `--props=${propsFile}`,
   `--concurrency=${process.env.REMOTION_CONCURRENCY ?? '1'}`,
+  '--codec=h264',
+  `--crf=${process.env.REMOTION_CRF ?? '16'}`,
 ];
 
 if (process.env.CHROME_PATH) {

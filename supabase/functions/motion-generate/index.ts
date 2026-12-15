@@ -54,44 +54,126 @@ const limited = (ip: string): boolean => {
   return false;
 };
 
-const STYLE_BRIEF: Record<string, string> = {
-  typo: 'kinetic/تايبوغرافي: جمل قصيرة جدًا (٣–٥ كلمات)، كلمة واحدة هي البطل، بلا تفاصيل. الأرقام بصيغة مبالغة واحدة بس.',
-  bento: 'bento/شبكة بينتو: خطوات أو مقارنة بين خيارين أو ثلاث، كل نقطة قصيرة ومتوازية في الطول، تنفع تتحط في خلايا شبكة.',
-  paper: 'paper/كولاج ورقي: قصة متسلسلة بصوت إنساني دافي، جمل تحكي وتنتقل من لحظة للتانية، كأنها قصاصات مكتوبة بإيد.',
-  map: 'map/خريطة وبيانات: المكان أولًا بعدين المقدار. استخدم أرقام ومسافات ومناطق (مثال: "٣ دقايق من الجامعة") بدل الكلام العام.',
-  glass: 'glass/زجاج: إحساس منتج فاخر، جمل قصيرة عن الملمس والجودة والتفاصيل، بلا مبالغات رخيصة.',
-  doodle: 'doodle/اسكتش ورقي: خطوات تفكير، سؤال وجواب، تصحيح ذاتي ("فكرنا… لكن")، بلغة بسيطة زي حد بيرسم على ورقة.',
+// بنية كل نمط: نفس التسلسل والحدود اللي العميل بيظبط عليها الرد
+// (src/schema/styleStructure.ts) — لو عدّلت هناك عدّل هنا.
+type RoleDef = {type: string; role: string; guidance: string; titleMax: number; subtitleMax: number; itemsMin: number; itemsMax: number; itemMax: number; needsNumber?: boolean};
+const R = (type: string, role: string, guidance: string, titleMax: number, subtitleMax: number, itemsMin: number, itemsMax: number, itemMax: number, needsNumber = false): RoleDef =>
+  ({type, role, guidance, titleMax, subtitleMax, itemsMin, itemsMax, itemMax, needsNumber});
+
+const STYLE_STRUCTURE: Record<string, {brief: string; roles: RoleDef[]}> = {
+  typo: {brief: 'تايبوغرافي حركي: الكلمة هي البطل، جمل قصيرة جدًا وكلمة تأكيد واحدة.', roles: [
+    R('title','الخطاف','جملة صادمة قصيرة، أول كلمتين هما الكلمة البطلة',26,30,0,2,22),
+    R('feature','التصعيد','ثلاث ضربات قصيرة متوازية',24,26,2,3,20),
+    R('stat','الرقم','رقم واحد كبير هو الرسالة',26,28,0,0,0,true),
+    R('cta','الدعوة','فعل أمر واحد + وسيلة تواصل',22,34,0,0,0)]},
+  bento: {brief: 'شبكة بينتو: بطاقات واجهة، مزايا متوازية تنفع شرائح، ورقم في بطاقة ملونة.', roles: [
+    R('title','العنوان','اسم العرض + سطر قيمة',34,40,0,3,24),
+    R('feature','المزايا','٣ مزايا متوازية الطول',30,36,3,3,26),
+    R('stat','الرقم','رقم إثبات واحد',30,36,0,2,24,true),
+    R('cta','الدعوة','خطوة تالية واحدة + وسيلة',28,40,0,0,0)]},
+  paper: {brief: 'كولاج ورقي: قصة دافية على قصاصات، من المشكلة للتحول.', roles: [
+    R('title','الافتتاحية','جملة قصصية تفتح المشهد',36,42,0,2,26),
+    R('bullets','المشكلة','٣ لحظات/أوجاع قصيرة',30,30,3,3,28),
+    R('feature','التحول','٣ خطوات/نتائج بعد الحل',30,36,3,3,28),
+    R('cta','الخاتمة','جملة ختامية دافية + وسيلة',30,40,0,0,0)]},
+  map: {brief: 'خريطة وبيانات: المكان أولًا ثم المقدار، سجلات بأسماء وأرقام من الفكرة نفسها، ممنوع اختراع أرقام.', roles: [
+    R('title','السؤال','سؤال المكان اللي الخريطة هتجاوب عليه',38,40,0,0,0),
+    R('bullets','السجلات','٣ سجلات بصيغة «الاسم الرقم» من الفكرة',30,34,3,3,30),
+    R('stat','المقدار','أهم رقم/مسافة',32,38,0,0,0,true),
+    R('cta','الاستنتاج والدعوة','استنتاج واحد + خطوة تالية',34,40,0,0,0)]},
+  glass: {brief: 'زجاج ثلاثي الأبعاد: منتج فاخر، عنوان قصير وثلاث تسميات قصيرة جدًا.', roles: [
+    R('title','البطل','اسم المنتج في كلمات قليلة + سطر فاخر',28,36,0,3,18),
+    R('feature','الطبقات','٣ تسميات من كلمة أو كلمتين',26,32,3,3,18),
+    R('stat','الرقم','رقم جودة/إثبات واحد',28,34,0,0,0,true),
+    R('cta','الدعوة','دعوة هادية راقية + وسيلة',26,38,0,0,0)]},
+  doodle: {brief: 'اسكتش ورقي: سؤال، تفكير بصوت عالي، تصحيح ذاتي، وزر فعل واحد.', roles: [
+    R('title','السؤال','سؤال مباشر يخلي المشاهد يكمل',34,38,0,2,26),
+    R('bullets','التفكير','٣ سطور تفكير، آخرها اكتشاف',28,34,3,3,30),
+    R('feature','الحل','٣ خطوات بلغة بسيطة',28,34,3,3,28),
+    R('cta','الضغطة','فعل واحد على الزر + سطر أخير',26,38,0,0,0)]},
 };
 
 const ASPECT_BRIEF: Record<string, string> = {
-  portrait: 'الكادر رأسي (ريلز/ستوري): جمل قصيرة جدًا، ٧ كلمات كحد أقصى للعنوان.',
-  landscape: 'الكادر أفقي (يوتيوب): الجملة تقدر توصل ٩ كلمات، والسطر التوضيحي يوضّح أكتر.',
-  square: 'الكادر مربع: جمل متوسطة، ٨ كلمات كحد أقصى للعنوان.',
+  portrait: 'الكادر رأسي (ريلز/ستوري): التزم بحدود الحروف بالحرف.',
+  landscape: 'الكادر أفقي (يوتيوب): نفس حدود الحروف، الجملة تقدر تبقى أوضح مش أطول.',
+  square: 'الكادر مربع: نفس حدود الحروف.',
 };
 
-const buildPrompt = (styleBrief: string, aspectBrief: string, sceneCount: number, durationSeconds: number): string => `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
-المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية).
-روح السيناريو لازم تخدم النمط البصري:
-${styleBrief}
-شكل الكادر: ${aspectBrief}
-كل مشهد لازم يكون بالشكل ده بالظبط:
-{"type":"title|feature|stat|bullets|cta","title":"جملة قصيرة","subtitle":"سطر صغير","items":["نقطة","نقطة"],"bigNumber":"3x"}
-- "type" لازم واحد من الخمسة دول.
-- "items" تستخدمها مع feature أو bullets بس (٢ لـ ٤ نقط، كل نقطة ٤ كلمات كحد أقصى)، وسيبها فاضية غير كده.
-- "bigNumber" تستخدمها مع stat بس، وسيبها فاضية غير كده.
-- العنوان ٧ كلمات كحد أقصى، والعربي مصري بسيط.
-- ممنوع الكليشيه خالص، وأي جملة عامة تنفع لأي منتج: "الحل اللي بتدور عليه"، وأي عنوان يبدأ بـ"الحل" أو "الحل بقى/بقا"، "ابدأ دلوقتي" في أكتر من سيناريو واحد، "أسرع من الطريقة التقليدية"، "سعر يناسب ميزانيتك"، "مش بس ... ده كمان". كل جملة لازم تكون فيها حاجة من الفكرة نفسها: اسم المكان، رقم، خدمة، أو مشكلة حقيقية للعميل.
-- كل سيناريو لازم يبقى مختلف عن التانيين في الزاوية والكلمات، مش نفس المشاهد بترتيب مختلف.
-رجّع JSON فقط من غير أي كلام تاني بالشكل ده:
-{"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[...]}]}
-"kind" لازم يكون واحد من: commercial, story, creative.`;
-
-const styleBriefFor = (styleId: string): string => STYLE_BRIEF[styleId] ?? STYLE_BRIEF.typo;
-
 const sceneCountFor = (durationSeconds: number): number => {
-  if (durationSeconds <= 15) return 3;
-  if (durationSeconds <= 30) return 4;
+  if (durationSeconds <= 18) return 3;
+  if (durationSeconds <= 36) return 4;
   return 6;
+};
+
+const rolesFor = (styleId: string, count: number): RoleDef[] => {
+  const base = (STYLE_STRUCTURE[styleId] ?? STYLE_STRUCTURE.typo).roles;
+  if (count <= 3) return [base[0], base[1], base[base.length - 1]];
+  if (count === 4) return [...base];
+  const middle = base.slice(1, -1);
+  const roles: RoleDef[] = [base[0]];
+  let i = 0;
+  while (roles.length < count - 1) { roles.push(middle[i % middle.length]); i += 1; }
+  roles.push(base[base.length - 1]);
+  return roles;
+};
+
+const buildPrompt = (styleId: string, aspectBrief: string, sceneCount: number, durationSeconds: number): string => {
+  const structure = STYLE_STRUCTURE[styleId] ?? STYLE_STRUCTURE.typo;
+  const roles = rolesFor(styleId, sceneCount);
+  const lines = roles.map((r, i) => {
+    const items = r.itemsMax > 0 ? `items من ${r.itemsMin} لـ ${r.itemsMax} نقطة، كل نقطة ${r.itemMax} حرف كحد أقصى` : 'items فاضية []';
+    const num = r.needsNumber ? 'bigNumber رقم قصير من الفكرة' : 'bigNumber فاضي ""';
+    return `${i + 1}. type="${r.type}" (${r.role}): ${r.guidance}. title ${r.titleMax} حرف كحد أقصى، subtitle ${r.subtitleMax} حرف كحد أقصى، ${items}، ${num}.`;
+  });
+  return `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
+المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية) بالترتيب والأدوار دي، متغيّرش الترتيب ولا الأنواع:
+النمط البصري: ${structure.brief}
+شكل الكادر: ${aspectBrief}
+${lines.join('\n')}
+الحدود دي حدود شاشة حقيقية: النص الأطول هيتقص، فاكتب أقصر منها.
+- ممنوع الكليشيه خالص، وأي جملة عامة تنفع لأي منتج: "الحل اللي بتدور عليه"، وأي عنوان يبدأ بـ"الحل"، "ابدأ دلوقتي" في أكتر من سيناريو واحد، "أسرع من الطريقة التقليدية"، "سعر يناسب ميزانيتك"، "مش بس ... ده كمان". كل جملة لازم تكون فيها حاجة من الفكرة نفسها: اسم مكان، رقم، خدمة، أو مشكلة حقيقية.
+- ممنوع اختراع أرقام أو أسعار أو وعود مش موجودة في الفكرة.
+- كل سيناريو مختلف عن التانيين في الزاوية والكلمات، مش نفس المشاهد بترتيب مختلف.
+رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}]}]}
+"kind" واحد من: commercial, story, creative.`;
+};
+
+const clampText = (value: unknown, max: number): string => {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  if (max <= 0) return '';
+  if ([...text].length <= max) return text;
+  const cut = [...text].slice(0, max).join('');
+  const space = cut.lastIndexOf(' ');
+  return (space > max * 0.55 ? cut.slice(0, space) : cut).trim();
+};
+
+/** تظبيط رد الموديل على بنية النمط قبل ما يرجع للعميل: عدد/ترتيب/حدود. */
+const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number): unknown[] => {
+  const roles = rolesFor(styleId, sceneCount);
+  return scripts.map((raw) => {
+    const entry = (raw ?? {}) as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown};
+    const beats = Array.isArray(entry.beats) ? entry.beats : [];
+    const picked = beats.length <= sceneCount
+      ? beats
+      : [beats[0], ...beats.slice(1, -1).slice(0, sceneCount - 2), beats[beats.length - 1]];
+    return {
+      kind: ['commercial', 'story', 'creative'].includes(entry.kind as string) ? entry.kind : 'commercial',
+      title: clampText(entry.title, 48) || 'سيناريو',
+      logline: clampText(entry.logline, 90),
+      beats: roles.map((r, i) => {
+        const beat = (picked[i] ?? {}) as {title?: unknown; subtitle?: unknown; items?: unknown; bigNumber?: unknown};
+        const items = (Array.isArray(beat.items) ? beat.items : [])
+          .map((item) => clampText(item, r.itemMax)).filter(Boolean).slice(0, r.itemsMax);
+        return {
+          type: r.type,
+          title: clampText(beat.title, r.titleMax) || clampText(entry.title, r.titleMax) || 'مشهد',
+          subtitle: clampText(beat.subtitle, r.subtitleMax),
+          items,
+          bigNumber: r.needsNumber ? clampText(beat.bigNumber, 10) : '',
+        };
+      }),
+    };
+  });
 };
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -136,9 +218,45 @@ Deno.serve(async (req: Request): Promise<Response> => {
           headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
           body: JSON.stringify({
             contents: [
-              {role: 'user', parts: [{text: `${buildPrompt(styleBriefFor(styleId), ASPECT_BRIEF[aspect], sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
+              {role: 'user', parts: [{text: `${buildPrompt(styleId, ASPECT_BRIEF[aspect], sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
             ],
-            generationConfig: {temperature: 0.9, responseMimeType: 'application/json', maxOutputTokens: 2048},
+            generationConfig: {
+              temperature: 0.75,
+              responseMimeType: 'application/json',
+              maxOutputTokens: 4096,
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  scripts: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        kind: {type: 'STRING', enum: ['commercial', 'story', 'creative']},
+                        title: {type: 'STRING'},
+                        logline: {type: 'STRING'},
+                        beats: {
+                          type: 'ARRAY',
+                          items: {
+                            type: 'OBJECT',
+                            properties: {
+                              type: {type: 'STRING', enum: ['title', 'feature', 'stat', 'bullets', 'cta']},
+                              title: {type: 'STRING'},
+                              subtitle: {type: 'STRING'},
+                              items: {type: 'ARRAY', items: {type: 'STRING'}},
+                              bigNumber: {type: 'STRING'},
+                            },
+                            required: ['type', 'title', 'subtitle', 'items', 'bigNumber'],
+                          },
+                        },
+                      },
+                      required: ['kind', 'title', 'logline', 'beats'],
+                    },
+                  },
+                },
+                required: ['scripts'],
+              },
+            },
           }),
         },
       );
@@ -186,5 +304,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const scripts = Array.isArray(parsed.scripts) ? parsed.scripts : null;
   if (!scripts || scripts.length === 0) return fail('bad_model_output', 'رد الموديل مفيهوش سيناريوهات.', 502);
 
-  return json({scripts, model: usedModel});
+  return json({scripts: fitScripts(scripts, styleId, sceneCount), model: usedModel});
 });

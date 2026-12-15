@@ -170,9 +170,9 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
   const dropLand = at(1.45);
   const pullStart = at(PAPER.beats.pull.start);
   const liftStart = at(PAPER.beats.lift.start);
-  const tearStart = at(PAPER.beats.tear.start);
-  const tearEnd = at(14.6);
-  const settleStart = at(PAPER.beats.settle.start);
+  const tearStart = at(scene ? 6.2 : PAPER.beats.tear.start);
+  const tearEnd = at(scene ? 10.2 : 14.6);
+  const settleStart = at(scene ? 11.2 : PAPER.beats.settle.start);
 
   // هبوط الميكروفون: يرتفع عن الطاولة، يقع، ثم اهتزاز قصير ويستقر.
   const fall = interpolate(motion, [dropStart, dropLand], [1, 0], {...CLAMP, easing: Easing.in(Easing.cubic)});
@@ -194,7 +194,7 @@ export const PaperShowcase: React.FC<PaperShowcaseProps> = ({
   const cut = layout.coral.w * (1 - tear);
 
   const scrapFall = interpolate(motion, [settleStart + 4, settleStart + 26], [0, 1], {...CLAMP, easing: Easing.bounce});
-  const stripOpacity = interpolate(frame, [at(15.4), at(16.4)], [0, 1], CLAMP);
+  const stripOpacity = interpolate(frame, [at(scene ? 11.6 : 15.4), at(scene ? 12.4 : 16.4)], [0, 1], CLAMP);
   const arrowOpacity = interpolate(frame, [at(3.3), at(3.9), at(6.4), at(6.9)], [0, 1, 1, 0], CLAMP);
   const arrowTrack = interpolate(frame, [at(3.9), at(5.0), at(5.8)], [0, 1, 2], CLAMP);
 

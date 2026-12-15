@@ -102,9 +102,13 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
 
   const barsIn = interpolate(frame, [at(11.3), at(11.6)], [0, 1], CLAMP);
   const barRise = interpolate(frame, [at(11.6), at(13.4)], [0, 1], {...CLAMP, easing: Easing.out(Easing.cubic)});
-  const conclusionIn = interpolate(frame, [at(15.2), at(16.0)], [0, 1], {...CLAMP, easing: SOFT});
+  const conclusionIn = interpolate(frame, [at(scene ? 13.4 : 15.2), at(scene ? 14.2 : 16.0)], [0, 1], {...CLAMP, easing: SOFT});
   const mapFade = interpolate(frame, [at(11.0), at(11.6)], [1, 0], CLAMP);
 
+  // مقياس الأعمدة/الفقاعات من بيانات المشهد نفسه، مش من مثال العرض (80).
+  const effectiveChartMax = sceneData
+    ? Math.max(1, Math.max(...records.map((record) => record.value)) * 1.15)
+    : chartMax;
   const maxBarH = H * 0.42;
   const barW = Math.min(180 * s, (mapW * 0.7) / Math.max(1, records.length) - 40 * s);
 
@@ -159,7 +163,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
         {records.map((record, index) => {
           const cx = record.x * mapW;
           const cy = record.y * mapH;
-          const r = radiusOf(record.value, maxRadius * s, chartMax);
+          const r = radiusOf(record.value, maxRadius * s, effectiveChartMax);
           const marker = markersIn(index);
           const isTop = record.id === top.id;
           return (
@@ -246,7 +250,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
         >
           {[top, bottom].map((record) => {
             const scale = 2.2;
-            const r = radiusOf(record.value, maxRadius * s, chartMax) * scale;
+            const r = radiusOf(record.value, maxRadius * s, effectiveChartMax) * scale;
             return (
               <div key={`cmp-${record.id}`} style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 * s}}>
                 <div style={{position: 'relative', width: r * 2, height: r * 2}}>
@@ -326,7 +330,7 @@ export const DocumentaryShowcase: React.FC<DocumentaryShowcaseProps> = ({
           }}
         >
           {records.map((record) => {
-            const height = (record.value / Math.max(1, chartMax)) * maxBarH * barRise;
+            const height = (record.value / Math.max(1, effectiveChartMax)) * maxBarH * barRise;
             const isTop = record.id === top.id;
             return (
               <div key={`bar-${record.id}`} style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 * s}}>

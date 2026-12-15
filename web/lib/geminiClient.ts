@@ -1,4 +1,5 @@
-import type {Script, ScriptBeat, ScriptKind, SceneType} from '../../src/schema/project';
+import type {Script, ScriptBeat, ScriptKind, SceneType, StyleId} from '../../src/schema/project';
+import {fitScriptToStyle} from '../../src/schema/styleStructure';
 
 /**
  * Client for the Supabase Edge Function that talks to Gemini.
@@ -104,7 +105,11 @@ export const generateWithGemini = async (
         message: data?.error?.message ?? `الدالة رجعت خطأ (${response.status}).`,
       };
     }
-    const scripts = toScripts(data.scripts);
+    const rawScripts = toScripts(data.scripts);
+    const styleId = (request.styleId ?? 'typo') as StyleId;
+    const scripts = rawScripts.map((script) =>
+      fitScriptToStyle(script, styleId, request.durationSeconds ?? 30),
+    );
     if (scripts.length === 0) {
       return {ok: false, code: 'bad_output', message: 'رد الموديل مش مفهوم، جرب تاني.'};
     }

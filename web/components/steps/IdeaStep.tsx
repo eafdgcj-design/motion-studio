@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
-import {MUTQIN_STYLES, STYLE_META, scenesFromScript} from '../../../src/schema/project';
+import {MUTQIN_STYLES, STYLE_META} from '../../../src/schema/project';
+import {fitScriptToStyle, scenesFromFittedScript} from '../../../src/schema/styleStructure';
 import {fileToDataUrl} from '../../lib/image';
 import {previewStyle} from '../../lib/stylePreview';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
@@ -22,16 +23,6 @@ const SIZES = [
   {label: '16:9', hint: 'يوتيوب', value: {width: 1920, height: 1080, fps: 30}},
 ];
 
-const countFor = (target: number): number => (target <= 15 ? 3 : target <= 30 ? 4 : 6);
-
-/** يظبط عدد المشاهد ومدة كل مشهد على المدة اللي المستخدم اختارها. */
-const shapeToTarget = (scenes: Scene[], targetSeconds: number): Scene[] => {
-  if (scenes.length === 0) return scenes;
-  const wanted = countFor(targetSeconds);
-  const picked = scenes.slice(0, Math.min(wanted, scenes.length));
-  const per = Math.round(Math.max(3, Math.min(8, targetSeconds / picked.length)) * 2) / 2;
-  return picked.map((scene) => ({...scene, seconds: per}));
-};
 
 export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettings, onNext}) => {
   const [idea, setIdea] = useState(project.idea);
@@ -61,11 +52,13 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
             : 'portrait';
       const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target, aspect, language: 'ar'});
       if (live.ok) {
-        setScripts(live.scripts);
+        const fitted = live.scripts.map((script) => fitScriptToStyle(script, project.styleId, target));
+        setScripts(fitted);
         setSource('gemini');
-        const first = live.scripts[0];
+        const first = fitted[0];
         if (first) {
-          applyScript(first, 'gemini');
+          // طبّق الأول للمعاينة بس، وسيب المستخدم يختار بين السيناريوهات.
+          applyScript(first, 'gemini', false);
           return;
         }
         setFailure('المولّد رجع من غير سيناريوهات. جرّب تاني.');
@@ -84,11 +77,12 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
     setLoading(true);
     try {
       const demo = await generateScripts(idea, '');
-      setScripts(demo.scripts);
+      const fitted = demo.scripts.map((script) => fitScriptToStyle(script, project.styleId, target));
+      setScripts(fitted);
       setSource('demo');
       setFailure('');
-      const first = demo.scripts[0];
-      if (first) applyScript(first, 'demo');
+      const first = fitted[0];
+      if (first) applyScript(first, 'demo', false);
     } finally {
       setLoading(false);
     }
@@ -107,29 +101,20 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
     return next;
   };
 
-  const applyScript = (script: Script, kind: 'demo' | 'gemini'): void => {
+  const applyScript = (script: Script, kind: 'demo' | 'gemini', advance = true): void => {
+    const fitted = fitScriptToStyle(script, project.styleId, target);
     update((current) => ({
       ...current,
       idea,
       targetSeconds: target,
-      script,
+      script: fitted,
       scriptSource: kind,
-      scenes: withImages(shapeToTarget(scenesFromScript(script), target)),
+      scenes: withImages(scenesFromFittedScript(fitted, project.styleId, target)),
     }));
-    onNext();
+    if (advance) onNext();
   };
 
-  const choose = (script: Script): void => {
-    update((current) => ({
-      ...current,
-      idea,
-      targetSeconds: target,
-      script,
-      scriptSource: source ?? 'demo',
-      scenes: shapeToTarget(scenesFromScript(script), target),
-    }));
-    onNext();
-  };
+  const choose = (script: Script): void => applyScript(script, source ?? 'demo', true);
 
   return (
     <div className="stack">
