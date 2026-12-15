@@ -112,11 +112,14 @@ export const App: React.FC = () => {
     setRoute({name: 'wizard', step: 0});
   };
 
+  // الحفظ بيحصل هنا مش جوه update: لو حصل تحديثين ورا بعض في نفس اللحظة،
+  // التاني كان بياخد نسخة قديمة من current ويمسح نتيجة الأول (زي السيناريو الجديد).
+  useEffect(() => {
+    if (current) setProjects(saveProject(current));
+  }, [current]);
+
   const update = (updater: (project: Project) => Project): void => {
-    if (!current) return;
-    const next = {...updater(current), updatedAt: new Date().toISOString()};
-    setCurrent(next);
-    setProjects(saveProject(next));
+    setCurrent((prev) => (prev ? {...updater(prev), updatedAt: new Date().toISOString()} : prev));
   };
 
   const duplicate = (id: string): void => {
