@@ -39,8 +39,16 @@ const decode = async (context: BaseAudioContext, url: string): Promise<AudioBuff
 
 export const projectHasAudio = (project: Project): boolean => {
   const audio = project.audio;
-  if (!audio || audio.muted) return false;
-  return Boolean(audio.musicUrl || audio.voiceUrl);
+  if (audio && audio.muted) return false;
+  if (audio && (audio.musicUrl || audio.voiceUrl)) return true;
+  // حتى من غير موسيقى أو تعليق، المشاهد فيها مؤثرات حركة — لازم تتلزق في الفيديو.
+  const skin = skinFor(project.styleId) ?? skinFor('typo');
+  if (!skin) return false;
+  const fps = project.format?.fps || 30;
+  return project.scenes.some((scene) => {
+    const frames = Math.max(1, Math.round(sceneSeconds(scene) * fps));
+    return cuesForScene(scene, skin, fps).some((cue) => cue.frame < frames - 2);
+  });
 };
 
 /** مكساج كامل للفيديو: موسيقى (بتتكرر) + تعليق صوتي + مؤثرات الحركة على فريماتها. */

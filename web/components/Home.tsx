@@ -2,6 +2,7 @@ import React from 'react';
 import type {Project} from '../../src/schema/project';
 import {MUTQIN_STYLES, STYLE_META, createProject, totalSeconds} from '../../src/schema/project';
 import {Preview} from './Preview';
+import {previewStyle} from '../lib/stylePreview';
 import {Button} from './ui';
 
 const heroProject: Project = createProject({
@@ -85,7 +86,7 @@ export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onSe
               <button className="project-row as-button" key={project.id} onClick={() => onOpen(project.id)} type="button">
                 <div
                   className="thumb"
-                  style={{background: `linear-gradient(160deg, ${styleAccent(project.styleId)}, #05070f 72%)`}}
+                  style={previewStyle(project.styleId)}
                 />
                 <div style={{flex: 1, minWidth: 0, textAlign: 'right'}}>
                   <div style={{fontWeight: 700}}>{project.name}</div>

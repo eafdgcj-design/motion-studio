@@ -2,6 +2,7 @@ import React, {useRef} from 'react';
 import type {Project} from '../../src/schema/project';
 import {STYLE_META, totalSeconds} from '../../src/schema/project';
 import {downloadJson, projectFileName} from '../lib/download';
+import {previewStyle} from '../lib/stylePreview';
 import {Button, Card, SectionTitle} from './ui';
 
 type Props = {
@@ -54,11 +55,7 @@ export const ProjectsPage: React.FC<Props> = ({projects, onNew, onOpen, onDuplic
               <div className="project-row" key={project.id}>
                 <div
                   className="thumb"
-                  style={{
-                    background: `linear-gradient(160deg, ${style?.swatch.accent ?? '#2ee6c5'}, ${
-                      style?.swatch.bg ?? '#05070f'
-                    } 70%)`,
-                  }}
+                  style={previewStyle(project.styleId)}
                 />
                 <div style={{flex: 1, minWidth: 180}}>
                   <div style={{fontWeight: 700}}>{project.name}</div>

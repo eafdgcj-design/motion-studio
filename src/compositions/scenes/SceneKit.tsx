@@ -313,7 +313,7 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   if (layout === 'bento') {
     return (
       <div style={{...frameStyle, justifyContent: 'stretch'}}>
-        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gridTemplateRows: 'auto 1fr', gap: 20 * s, width: '100%', flex: 1}}>
+        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gridTemplateRows: '1.6fr 0.4fr', gap: 20 * s, width: '100%', flex: 1}}>
           <div
             style={{
               gridColumn: '1 / -1',
@@ -322,6 +322,9 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
               border: `${1.5 * s}px solid ${skin.border}`,
               padding: `${44 * s}px ${34 * s}px`,
               boxShadow: `0 ${14 * s}px ${30 * s}px rgba(19,45,43,0.12)`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             {headline}

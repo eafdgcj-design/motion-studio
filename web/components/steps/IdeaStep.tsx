@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
 import {MUTQIN_STYLES, scenesFromScript} from '../../../src/schema/project';
 import {fileToDataUrl} from '../../lib/image';
+import {previewStyle} from '../../lib/stylePreview';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
 import {generateWithGemini, isGeminiConfigured} from '../../lib/geminiClient';
 import {Button, Card, SectionTitle} from '../ui';
@@ -136,13 +137,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
               className={`style-tile ${project.styleId === item.id ? 'selected' : ''}`}
               onClick={() => update((current) => ({...current, styleId: item.id}))}
             >
-              <div
-                className="style-tile-preview"
-                style={{
-                  background: `linear-gradient(140deg, ${item.swatch.accent}, ${item.swatch.accent2} 58%, ${item.swatch.bg})`,
-                  color: item.swatch.text,
-                }}
-              >
+              <div className="style-tile-preview" style={previewStyle(item.id)}>
                 <span>{item.tagline}</span>
               </div>
               <strong>{item.name}</strong>
