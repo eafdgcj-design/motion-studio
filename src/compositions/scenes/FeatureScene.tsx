@@ -20,6 +20,86 @@ const fit = (text: string, max: number, box: number): number => {
  * bento شبكة غير متماثلة، paper بولارويد + قصاصة، glass نافذة بعمق + كارت أمامي،
  * map دبوس على الخريطة + بطاقة بيانات، doodle إطار مرسوم + سهم، kinetic نص ضخم.
  */
+
+/** بديل بصري مقصود لما مفيش صورة: موتيف كل نمط بدل بلوك رمادي فاضي. */
+const StyleMotif: React.FC<{skin: Skin; s: number}> = ({skin, s}) => {
+  const accent = skin.accent;
+  const ink = skin.ink;
+  const frame = (children: React.ReactNode) => (
+    <div style={{position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+      {children}
+    </div>
+  );
+
+  if (skin.layout === 'bento') {
+    return frame(
+      <div style={{width: '74%', height: '74%', display: 'grid', gridTemplateColumns: '1.4fr 1fr', gridTemplateRows: '1fr 1fr', gap: 10 * s}}>
+        <div style={{gridRow: 'span 2', borderRadius: 18 * s, background: `linear-gradient(150deg, ${accent}66, ${accent}22)`}} />
+        <div style={{borderRadius: 14 * s, background: `${ink}22`}} />
+        <div style={{borderRadius: 14 * s, background: `${accent}44`}} />
+      </div>,
+    );
+  }
+  if (skin.layout === 'paper') {
+    return frame(
+      <div style={{position: 'relative', width: '62%', height: '66%'}}>
+        <div style={{position: 'absolute', inset: 0, background: '#fff', transform: 'rotate(-2.4deg)', boxShadow: `0 ${8 * s}px ${18 * s}px rgba(23,47,66,0.18)`}} />
+        <div style={{position: 'absolute', inset: `${10 * s}px`, background: `${accent}33`, transform: 'rotate(1.6deg)'}} />
+        <div style={{position: 'absolute', left: '14%', right: '14%', top: '52%', height: 4 * s, background: `${ink}55`}} />
+        <div style={{position: 'absolute', left: '14%', right: '30%', top: '64%', height: 4 * s, background: `${ink}33`}} />
+      </div>,
+    );
+  }
+  if (skin.layout === 'glass') {
+    return frame(
+      <div style={{position: 'relative', width: '70%', height: '70%'}}>
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              inset: `${i * 26 * s}px ${i * 22 * s}px`,
+              borderRadius: 28 * s,
+              border: `${1.5 * s}px solid rgba(255,255,255,0.5)`,
+              background: `linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04))`,
+              transform: `translate(${i * -14 * s}px, ${i * 10 * s}px)`,
+            }}
+          />
+        ))}
+        <div style={{position: 'absolute', left: '18%', top: '34%', width: '40%', height: 3 * s, background: 'rgba(255,255,255,0.7)'}} />
+      </div>,
+    );
+  }
+  if (skin.layout === 'map') {
+    return frame(
+      <svg width="100%" height="100%" viewBox="0 0 200 200" style={{position: 'absolute', inset: 0}}>
+        {[26, 44, 62, 80].map((r, i) => (
+          <circle key={r} cx={100 + i * 4} cy={104 - i * 5} r={r} fill="none" stroke={accent} strokeWidth={1.6} opacity={0.45 - i * 0.06} />
+        ))}
+        <path d="M 22 172 C 62 140, 84 150, 108 118 S 150 84, 176 62" fill="none" stroke={accent} strokeWidth={2.4} strokeDasharray="6 5" strokeLinecap="round" />
+        <circle cx={176} cy={62} r={9} fill={accent} />
+        <circle cx={176} cy={62} r={3.6} fill={skin.surface} />
+      </svg>,
+    );
+  }
+  if (skin.layout === 'doodle') {
+    return frame(
+      <svg width="100%" height="100%" viewBox="0 0 200 200" style={{position: 'absolute', inset: 0}}>
+        <path d="M 30 60 C 24 24, 168 18, 172 56 C 176 96, 30 96, 34 128 C 38 164, 170 166, 168 138" fill="none" stroke={ink} strokeWidth={3} strokeLinecap="round" />
+        <path d="M 52 106 C 76 84, 96 118, 122 96 S 152 78, 158 92" fill="none" stroke={accent} strokeWidth={3.4} strokeLinecap="round" />
+        <path d="M 62 148 L 140 148" stroke={accent} strokeWidth={3} strokeLinecap="round" opacity={0.7} />
+      </svg>,
+    );
+  }
+  // kinetic
+  return frame(
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 * s}}>
+      <div style={{fontFamily: skin.font, fontSize: 150 * s, fontWeight: 900, color: `${accent}aa`, lineHeight: 1}}>Aa</div>
+      <div style={{width: 150 * s, height: 9 * s, background: `${accent}cc`}} />
+    </div>,
+  );
+};
+
 export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
   useVideoConfig();
   const enter = spring({frame, fps, config: {damping: 20, mass: 0.8}});
@@ -85,28 +165,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
       {scene.imageUrl ? (
         <img src={scene.imageUrl} alt="" style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       ) : (
-        <>
-          <div
-            style={{
-              position: 'absolute',
-              width: '72%',
-              aspectRatio: '1 / 1',
-              borderRadius: 999,
-              background: `${skin.accent}16`,
-              border: `${2 * s}px solid ${skin.accent}2e`,
-            }}
-          />
-          <div
-            style={{
-              width: '46%',
-              aspectRatio: '1 / 1',
-              borderRadius: skin.layout === 'paper' ? 6 * s : 999,
-              background: `linear-gradient(150deg, ${skin.ink}22, ${skin.accent}55)`,
-              border: `${3 * s}px solid ${skin.surface}`,
-              boxShadow: `0 ${12 * s}px ${28 * s}px rgba(0,0,0,0.18)`,
-            }}
-          />
-        </>
+        <StyleMotif skin={skin} s={s} />
       )}
     </div>
   );
@@ -121,7 +180,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
           padding: '6%',
           display: 'grid',
           gridTemplateColumns: '1.25fr 1fr',
-          gridTemplateRows: '1.3fr 1fr',
+          gridTemplateRows: '1.35fr 0.8fr',
           gap: 22 * s,
           direction: 'rtl',
           opacity: enter,
@@ -143,11 +202,14 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
             {title(150)}
           </div>
         </div>
-        <div style={{...surfaceStyle(skin, s), padding: `${34 * s}px ${30 * s}px`, display: 'flex', flexDirection: 'column', gap: 16 * s, justifyContent: 'flex-start'}}>
-          {sub(54)}
+        <div style={{...surfaceStyle(skin, s), padding: `${28 * s}px ${28 * s}px`, display: 'flex', alignItems: 'center', gap: 18 * s}}>
+          <span style={{width: 54 * s, height: 54 * s, borderRadius: 14 * s, background: `${skin.accent}22`, border: `${2 * s}px solid ${skin.accent}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
+            <span style={{width: 22 * s, height: 22 * s, borderRadius: 6 * s, background: skin.accent}} />
+          </span>
+          <div style={{display: 'flex', flexDirection: 'column', gap: 8 * s}}>{sub(44)}</div>
         </div>
-        <div style={{...surfaceStyle(skin, s), padding: `${34 * s}px ${30 * s}px`, display: 'flex', flexDirection: 'column', gap: 14 * s, justifyContent: 'flex-start'}}>
-          {items(42)}
+        <div style={{...surfaceStyle(skin, s), padding: `${28 * s}px ${28 * s}px`, display: 'flex', flexDirection: 'column', gap: 12 * s, justifyContent: 'center'}}>
+          {items(40)}
         </div>
       </div>
     );
@@ -160,7 +222,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         <div
           style={{
             position: 'absolute',
-            top: '5%',
+            top: '4%',
             right: '7%',
             width: '72%',
             padding: `${26 * s}px ${26 * s}px ${70 * s}px`,
@@ -170,12 +232,12 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
           }}
         >
           <Tape skin={skin} s={s} />
-          <div style={{width: '100%', height: 640 * s}}>{media(2, {bare: true})}</div>
+          <div style={{width: '100%', height: 760 * s}}>{media(2, {bare: true})}</div>
         </div>
         <div
           style={{
             position: 'absolute',
-            top: '47%',
+            top: '46%',
             left: '4%',
             width: '66%',
             padding: `${30 * s}px ${28 * s}px`,
@@ -191,7 +253,9 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         >
           {title(132)}
           {sub(40)}
-          <div style={{display: 'flex', flexDirection: 'column', gap: 10 * s, marginTop: 6 * s}}>{items(36)}</div>
+        </div>
+        <div style={{position: 'absolute', bottom: '9%', right: '8%', width: '54%', padding: `${26 * s}px ${24 * s}px`, background: skin.surface, transform: 'rotate(-1.6deg)', boxShadow: `0 ${14 * s}px ${28 * s}px rgba(23,47,66,0.18)`, display: 'flex', flexDirection: 'column', gap: 10 * s}}>
+          {items(38)}
         </div>
       </div>
     );
@@ -207,7 +271,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
             top: '7%',
             right: '9%',
             width: '64%',
-            height: '54%',
+            height: '58%',
             borderRadius: 46 * s,
             padding: 16 * s,
             background: 'linear-gradient(160deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04))',
@@ -223,9 +287,9 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         <div
           style={{
             position: 'absolute',
-            bottom: '8%',
+            bottom: '6%',
             left: '6%',
-            width: '70%',
+            width: '72%',
             padding: `${36 * s}px ${32 * s}px`,
             borderRadius: (skin.radius + 10) * s,
             background: 'linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.07) 60%, rgba(255,255,255,0.16))',
@@ -234,7 +298,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
             boxShadow: `inset 0 ${2 * s}px ${18 * s}px rgba(255,255,255,0.3), 0 ${20 * s}px ${50 * s}px rgba(0,0,0,0.34)`,
             display: 'flex',
             flexDirection: 'column',
-            gap: 14 * s,
+            gap: 12 * s,
             transform: `translateY(${(1 - rise(4)) * 26 * s}px)`,
           }}
         >
@@ -292,7 +356,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
             boxShadow: `0 ${16 * s}px ${34 * s}px rgba(27,48,46,0.18)`,
             display: 'flex',
             flexDirection: 'column',
-            gap: 14 * s,
+            gap: 12 * s,
             transform: `translateY(${(1 - rise(4)) * 26 * s}px)`,
           }}
         >
@@ -323,14 +387,14 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
           {media(8, {bare: true})}
         </div>
         <DoodleMark kind="arrow" color={skin.accent2} s={s} width={230} height={170} style={{right: '40%', top: '52%', transform: 'rotate(96deg)', opacity: 0.9}} />
-        <div style={{position: 'absolute', bottom: '26%', right: '6%', width: '78%', display: 'flex', flexDirection: 'column', gap: 14 * s}}>
+        <div style={{position: 'absolute', bottom: '30%', right: '6%', width: '78%', display: 'flex', flexDirection: 'column', gap: 14 * s}}>
           <div style={{position: 'relative'}}>
             {title(138)}
             <DoodleMark kind="underline" color={skin.accent} s={s} width={330} height={54} style={{right: 0, bottom: -30 * s, opacity: 0.9}} />
           </div>
           {sub(42)}
         </div>
-        <div style={{position: 'absolute', bottom: '10%', right: '6%', width: '72%', display: 'flex', flexDirection: 'column', gap: 12 * s}}>{items(40)}</div>
+        <div style={{position: 'absolute', bottom: '7%', right: '6%', width: '72%', display: 'flex', flexDirection: 'column', gap: 12 * s}}>{items(40)}</div>
       </div>
     );
   }
@@ -338,7 +402,7 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
   // ---------------- kinetic: النص هو الشاشة، والميديا خلفية خافتة ----------------
   return (
     <div style={{position: 'absolute', inset: 0, padding: '6%', direction: 'rtl', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 30 * s}}>
-      <div style={{position: 'absolute', inset: '10% 10% 26% 10%', opacity: 0.24, transform: `scale(${1.02 + (1 - enter) * 0.06})`}}>
+      <div style={{position: 'absolute', inset: '10% 10% 24% 10%', opacity: 0.35, transform: `scale(${1.02 + (1 - enter) * 0.06})`}}>
         {media(0, {bare: true})}
       </div>
       <div

@@ -355,7 +355,12 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         {title(190)}
         {subtitle(46)}
       </div>
-      <div style={{...surfaceStyle(skin, s), padding: 34 * s, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'}}>
+      <div style={{...surfaceStyle(skin, s), padding: `${30 * s}px ${30 * s}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22 * s, position: 'relative'}}>
+        <div style={{display: 'flex', gap: 10 * s}}>
+          {[0, 1, 2].map((dot) => (
+            <span key={dot} style={{width: 14 * s, height: 14 * s, borderRadius: 999, background: dot === 1 ? skin.accent : `${skin.accent}44`}} />
+          ))}
+        </div>
         {burst > 0 && burst < 1 ? (
           <div
             style={{
@@ -369,12 +374,12 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         ) : null}
         <div
           style={{
-            padding: `${32 * s}px ${70 * s}px`,
+            padding: `${36 * s}px ${82 * s}px`,
             borderRadius: 999,
             background: skin.accent,
             color: skin.onAccent,
             fontFamily: skin.font,
-            fontSize: 54 * s,
+            fontSize: 60 * s,
             fontWeight: 700,
             transform: `scale(${pulse * (1 - 0.05 * press)})`,
             boxShadow: `0 ${16 * s}px ${34 * s}px ${skin.accent}55`,
