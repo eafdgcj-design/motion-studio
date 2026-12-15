@@ -92,7 +92,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
     setVoiceError(null);
     setVoiceDone(null);
     try {
-      const result = await generateVoiceoverBlob(project, audio.voiceName, controller.signal);
+      const result = await generateVoiceoverBlob(project, audio.voiceName, controller.signal, audio.voiceSpeed ?? 1.05);
       if (!result.ok) {
         setVoiceError(controller.signal.aborted ? 'اتلغى توليد التعليق.' : result.message);
         return;
@@ -282,6 +282,19 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
                 {voiceDone ? <span className="small">{voiceDone}</span> : null}
                 {audio.voiceUrl ? <audio controls src={audio.voiceUrl} style={{width: '100%'}} onPlay={pausePreview} aria-label="استماع للتعليق الصوتي" /> : null}
                 <VolumeSlider label="مستوى التعليق" value={audio.voiceVolume} onChange={(value) => setAudio({voiceVolume: value})} />
+                <label className="small" style={{display: 'grid', gap: 4}}>
+                  سرعة الكلام: {(audio.voiceSpeed ?? 1.05).toFixed(2)}×
+                  <input
+                    type="range"
+                    min={0.8}
+                    max={1.3}
+                    step={0.05}
+                    value={audio.voiceSpeed ?? 1.05}
+                    aria-label="سرعة التعليق الصوتي"
+                    onChange={(event) => setAudio({voiceSpeed: Number(event.target.value)})}
+                  />
+                  <span className="small">أسرع شوية بيقلل السكتات بين الجمل. غيّرها وولّد التعليق من جديد.</span>
+                </label>
                 <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
                   <input
                     type="checkbox"

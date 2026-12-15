@@ -54,21 +54,38 @@ export type VoiceResult =
   | {ok: true; clips: VoiceClip[]; voice: string; model: string}
   | {ok: false; code: string; message: string};
 
-export const buildVoiceRequest = (lines: string[], voice: string): {lines: string[]; voice: string} => ({
+export type VoiceRequestOptions = {
+  /** سرعة الإلقاء 0.8..1.3 (1 = الطبيعي) — الدالة بتوجّه بيها الـTTS. */
+  speed?: number;
+  /** سطر واحد متواصل بوقفات طبيعية بدل كليب لكل مشهد. */
+  singleTake?: boolean;
+};
+
+const clampSpeed = (speed: number | undefined): number =>
+  typeof speed === 'number' && Number.isFinite(speed) ? Math.min(1.3, Math.max(0.8, speed)) : 1;
+
+export const buildVoiceRequest = (
+  lines: string[],
+  voice: string,
+  opts?: VoiceRequestOptions,
+): {lines: string[]; voice: string; speed: number; singleTake: boolean} => ({
   lines,
   voice,
+  speed: clampSpeed(opts?.speed),
+  singleTake: opts?.singleTake === true,
 });
 
 export const requestVoiceover = async (
   lines: string[],
   voice: string,
   signal?: AbortSignal,
+  opts?: VoiceRequestOptions,
 ): Promise<VoiceResult> => {
   try {
     const response = await fetch(VOICE_ENDPOINT, {
       method: 'POST',
       headers: {'content-type': 'application/json'},
-      body: JSON.stringify(buildVoiceRequest(lines, voice)),
+      body: JSON.stringify(buildVoiceRequest(lines, voice, opts)),
       signal,
     });
     const data = (await response.json().catch(() => null)) as
@@ -118,6 +135,33 @@ export const parseWavPcm = (bytes: Uint8Array): {samples: Int16Array; sampleRate
   return {samples: new Int16Array(0), sampleRate};
 };
 
+/**
+ * قصّ الصمت من أول الكليب وآخره: Gemini TTS بيحط سكوت ملحوظ قبل الكلام
+ * وبعده، وهو ده اللي بيخلي الإيقاع تقيل والوقفات بين المشاهد طويلة.
+ * العتبة نسبية لقمة الكليب (مع أرضية مطلقة عشان ضوضاء الخلفية متتعدش
+ * كلام)، وبنسيب 60ms حشو على كل طرف عشان أول/آخر حرف ميتاكلش.
+ * كليب كله صمت أو فاضي بيرجع زي ما هو.
+ */
+export const trimSilence = (samples: Int16Array, sampleRate: number): Int16Array => {
+  if (samples.length === 0 || !Number.isFinite(sampleRate) || sampleRate <= 0) return samples;
+  let peak = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const level = Math.abs(samples[i]);
+    if (level > peak) peak = level;
+  }
+  if (peak === 0) return samples;
+  const threshold = Math.max(120, peak * 0.02);
+  let first = 0;
+  while (first < samples.length && Math.abs(samples[first]) <= threshold) first += 1;
+  let last = samples.length - 1;
+  while (last > first && Math.abs(samples[last]) <= threshold) last -= 1;
+  if (first >= samples.length) return samples;
+  const pad = Math.round(sampleRate * 0.06);
+  const start = Math.max(0, first - pad);
+  const end = Math.min(samples.length, last + 1 + pad);
+  return samples.slice(start, end);
+};
+
 const wavBytes = (samples: Int16Array, sampleRate: number): Uint8Array => {
   const bytes = new Uint8Array(44 + samples.length * 2);
   const view = new DataView(bytes.buffer);
@@ -152,15 +196,20 @@ export const assembleVoiceWav = (
   const parsed = clips
     .slice()
     .sort((a, b) => a.index - b.index)
-    .map((clip) => parseWavPcm(base64ToBytes(clip.wavBase64)));
+    .map((clip) => {
+      const {samples, sampleRate} = parseWavPcm(base64ToBytes(clip.wavBase64));
+      return {samples: trimSilence(samples, sampleRate), sampleRate};
+    });
   const sampleRate = parsed[0]?.sampleRate ?? 24000;
   const placements: Array<{at: number; samples: Int16Array}> = [];
-  let cursor = 0.15;
+  // بعد قصّ الصمت الوقفة بين كليب والتاني 60ms بس — إيقاع إعلاني سريع
+  // من غير ما الجمل تلزق في بعض، وبداية شبه فورية مع أول مشهد.
+  let cursor = 0.05;
   let end = 0;
   parsed.forEach((clip, i) => {
     const at = Math.max(starts[i] ?? cursor, cursor);
     placements.push({at, samples: clip.samples});
-    cursor = at + clip.samples.length / sampleRate + 0.18;
+    cursor = at + clip.samples.length / sampleRate + 0.06;
     end = Math.max(end, at + clip.samples.length / sampleRate);
   });
   const total = new Int16Array(Math.ceil((end + 0.25) * sampleRate));
@@ -179,10 +228,13 @@ export const generateVoiceoverBlob = async (
   project: Project,
   voice: string,
   signal?: AbortSignal,
+  speed = 1,
 ): Promise<{ok: true; blob: Blob; seconds: number; model: string} | {ok: false; message: string}> => {
   const lines = buildVoiceLines(project);
   if (lines.length === 0) return {ok: false, message: 'المشاهد مفيهاش نص يتقال.'};
-  const result = await requestVoiceover(lines, voice, signal);
+  // كليب لكل مشهد هنا عشان التركيب يفضل مربوط ببدايات المشاهد؛
+  // الـsingleTake متاح من requestVoiceover للي عايز قراءة واحدة متواصلة.
+  const result = await requestVoiceover(lines, voice, signal, {speed});
   if (!result.ok) return {ok: false, message: result.message};
   const {bytes, seconds} = assembleVoiceWav(result.clips, sceneStartSeconds(project));
   return {

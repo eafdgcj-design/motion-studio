@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "id": "cafe-dynamic-glass",
+  "name": "كافيه — محرك ديناميكي (زجاج)",
+  "idea": "عرض برجر كافيه",
+  "language": "ar",
+  "styleId": "glass",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "title",
+      "seconds": 4,
+      "title": "برجر على أصوله",
+      "subtitle": "",
+      "items": [],
+      "bigNumber": ""
+    }
+  ],
+  "engine": "dynamic",
+  "storyboard": {
+    "title": "برجر على أصوله",
+    "logline": "عرض كافيه: خصم اليوم على البرجر",
+    "beats": [
+      {
+        "id": "b1",
+        "purpose": "hook",
+        "spoken": "جوعان؟ يبقى الكلام ده ليك انت",
+        "headline": "جوعان؟",
+        "subline": "يبقى الكلام ده ليك",
+        "visual": "hero-word",
+        "items": [],
+        "bigValue": "",
+        "emphasis": "جوعان",
+        "motion": "zoom",
+        "transition": "zoom",
+        "sfx": "impact",
+        "weight": 1,
+        "seconds": 3.0
+      },
+      {
+        "id": "b2",
+        "purpose": "contrast",
+        "spoken": "سيبك من الأكل العادي، البرجر عندنا بيتعمل على أصوله",
+        "headline": "مش أي برجر",
+        "subline": "",
+        "visual": "comparison",
+        "items": [
+          {
+            "label": "أكل عادي",
+            "value": "ممل",
+            "note": ""
+          },
+          {
+            "label": "برجرنا",
+            "value": "على أصوله",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "أصوله",
+        "motion": "slide",
+        "transition": "wipe",
+        "sfx": "whoosh",
+        "weight": 1,
+        "seconds": 3.8
+      },
+      {
+        "id": "b3",
+        "purpose": "proof",
+        "spoken": "لحم بلدي، جبنة سايحة، وصوص بيتي محدش يعرف سره",
+        "headline": "المكونات بتتكلم",
+        "subline": "",
+        "visual": "chart-bars",
+        "items": [
+          {
+            "label": "لحم بلدي",
+            "value": "90",
+            "note": ""
+          },
+          {
+            "label": "جبنة سايحة",
+            "value": "75",
+            "note": ""
+          },
+          {
+            "label": "صوص بيتي",
+            "value": "100",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "بيتي",
+        "motion": "count",
+        "transition": "push",
+        "sfx": "tick",
+        "weight": 1.1,
+        "seconds": 4.2
+      },
+      {
+        "id": "b4",
+        "purpose": "offer",
+        "spoken": "والنهارده بس، خصم تلاتين في المية على أي برجر",
+        "headline": "خصم النهارده بس",
+        "subline": "على أي برجر",
+        "visual": "stat-counter",
+        "items": [],
+        "bigValue": "30%",
+        "emphasis": "خصم",
+        "motion": "count",
+        "transition": "zoom",
+        "sfx": "tone",
+        "weight": 1,
+        "seconds": 3.6
+      },
+      {
+        "id": "b5",
+        "purpose": "social",
+        "spoken": "زباينا بيقولوا: أحلى برجر دقناه في حياتنا",
+        "headline": "أحلى برجر دقناه",
+        "subline": "— زباينا",
+        "visual": "quote",
+        "items": [],
+        "bigValue": "",
+        "emphasis": "أحلى",
+        "motion": "rise",
+        "transition": "fade",
+        "sfx": "chime",
+        "weight": 0.9,
+        "seconds": 3.4
+      },
+      {
+        "id": "b6",
+        "purpose": "cta",
+        "spoken": "اطلب دلوقتي قبل ما العرض يخلص، الرابط قدامك على الشاشة",
+        "headline": "اطلب دلوقتي",
+        "subline": "cafe.example.com/order",
+        "visual": "cta",
+        "items": [
+          {
+            "label": "اطلب العرض",
+            "value": "",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "دلوقتي",
+        "motion": "pop",
+        "transition": "zoom",
+        "sfx": "riser",
+        "weight": 1,
+        "seconds": 3.6
+      }
+    ]
+  },
+  "script": null,
+  "scriptSource": "manual",
+  "targetSeconds": 20,
+  "voice": {
+    "enabled": false,
+    "provider": "none",
+    "note": ""
+  },
+  "audio": {
+    "muted": false,
+    "sfxVolume": 0.9,
+    "musicTrackId": "minimal-glass",
+    "musicId": null,
+    "musicVolume": 0.75,
+    "ducking": true,
+    "voiceEnabled": false,
+    "voiceName": "Kore",
+    "voiceId": null,
+    "voiceVolume": 1,
+    "voiceSpeed": 1.05,
+    "extendToVoice": true
+  },
+  "createdAt": "2026-12-15T00:00:00.000Z",
+  "updatedAt": "2026-12-15T00:00:00.000Z"
+}

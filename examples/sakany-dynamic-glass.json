@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "id": "sakany-dynamic-glass",
+  "name": "سكني — محرك ديناميكي (زجاج)",
+  "idea": "منصة سكن طلاب دمنهور",
+  "language": "ar",
+  "styleId": "glass",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "title",
+      "seconds": 4,
+      "title": "سكني بدأت في دمنهور",
+      "subtitle": "",
+      "items": [],
+      "bigNumber": ""
+    }
+  ],
+  "engine": "dynamic",
+  "storyboard": {
+    "title": "سكني بدأت في دمنهور",
+    "logline": "سكن طلاب جامعة دمنهور في مكان واحد",
+    "beats": [
+      {
+        "id": "b1",
+        "purpose": "hook",
+        "spoken": "لسه بتدور على سكن في دمنهور؟",
+        "headline": "لسه بتدور على سكن؟",
+        "subline": "في دمنهور",
+        "visual": "hero-word",
+        "items": [],
+        "bigValue": "",
+        "emphasis": "سكن",
+        "motion": "pop",
+        "transition": "zoom",
+        "sfx": "impact",
+        "weight": 1,
+        "seconds": 3.2
+      },
+      {
+        "id": "b2",
+        "purpose": "place",
+        "spoken": "سكني بتجمع لك السكن المتاح حوالين الجامعة في مكان واحد",
+        "headline": "السكن حوالين الجامعة",
+        "subline": "خريطة واحدة لكل الاختيارات",
+        "visual": "map-route",
+        "items": [
+          {
+            "label": "الجامعة",
+            "value": "",
+            "note": ""
+          },
+          {
+            "label": "سكن متاح",
+            "value": "",
+            "note": ""
+          },
+          {
+            "label": "سكن متاح",
+            "value": "",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "الجامعة",
+        "motion": "draw",
+        "transition": "wipe",
+        "sfx": "pin",
+        "weight": 1.1,
+        "seconds": 4.0
+      },
+      {
+        "id": "b3",
+        "purpose": "options",
+        "spoken": "اتصفح السكن المتاح، واختار اللي يناسبك على مهلك",
+        "headline": "اتصفح واختار",
+        "subline": "على مهلك ومن غير لف",
+        "visual": "card-stack",
+        "items": [
+          {
+            "label": "اتصفح السكن",
+            "value": "",
+            "note": "شوف المتاح كله"
+          },
+          {
+            "label": "قارن براحتك",
+            "value": "",
+            "note": "الصور والتفاصيل"
+          },
+          {
+            "label": "اختار اللي يناسبك",
+            "value": "",
+            "note": "قرارك انت"
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "اختار",
+        "motion": "flip",
+        "transition": "push",
+        "sfx": "shimmer",
+        "weight": 1.1,
+        "seconds": 4.2
+      },
+      {
+        "id": "b4",
+        "purpose": "steps",
+        "spoken": "قدّم طلبك بسهولة، وبعد موافقة الإدارة تواصل مباشرة مع صاحب السكن",
+        "headline": "خطوات بسيطة",
+        "subline": "",
+        "visual": "checklist",
+        "items": [
+          {
+            "label": "اختار السكن",
+            "value": "",
+            "note": ""
+          },
+          {
+            "label": "قدّم طلبك",
+            "value": "",
+            "note": ""
+          },
+          {
+            "label": "موافقة الإدارة",
+            "value": "",
+            "note": ""
+          },
+          {
+            "label": "تواصل مع صاحب السكن",
+            "value": "",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "بسهولة",
+        "motion": "stagger",
+        "transition": "fade",
+        "sfx": "chime",
+        "weight": 1.2,
+        "seconds": 4.6
+      },
+      {
+        "id": "b5",
+        "purpose": "cta",
+        "spoken": "سجل وابدأ دور على سكنك دلوقتي، الرابط قدامك على الشاشة",
+        "headline": "سجّل وابدأ دلوقتي",
+        "subline": "sakany-damanhour.base44.app",
+        "visual": "cta",
+        "items": [
+          {
+            "label": "ابدأ البحث",
+            "value": "",
+            "note": ""
+          }
+        ],
+        "bigValue": "",
+        "emphasis": "دلوقتي",
+        "motion": "pop",
+        "transition": "zoom",
+        "sfx": "riser",
+        "weight": 1,
+        "seconds": 3.6
+      }
+    ]
+  },
+  "script": null,
+  "scriptSource": "manual",
+  "targetSeconds": 20,
+  "voice": {
+    "enabled": false,
+    "provider": "none",
+    "note": ""
+  },
+  "audio": {
+    "muted": false,
+    "sfxVolume": 0.9,
+    "musicTrackId": "minimal-glass",
+    "musicId": null,
+    "musicVolume": 0.75,
+    "ducking": true,
+    "voiceEnabled": false,
+    "voiceName": "Kore",
+    "voiceId": null,
+    "voiceVolume": 1,
+    "voiceSpeed": 1.05,
+    "extendToVoice": true
+  },
+  "createdAt": "2026-12-15T00:00:00.000Z",
+  "updatedAt": "2026-12-15T00:00:00.000Z"
+}

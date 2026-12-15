@@ -1,5 +1,6 @@
 import type {Script, ScriptBeat, ScriptKind, SceneType, StyleId} from '../../src/schema/project';
 import {fitScriptToStyle} from '../../src/schema/styleStructure';
+import {fitStoryboard} from '../../src/schema/storyboard';
 
 /**
  * Client for the Supabase Edge Function that talks to Gemini.
@@ -33,11 +34,21 @@ const cleanArabic = (text: string): string =>
 const KINDS: ScriptKind[] = ['commercial', 'story', 'creative'];
 const SCENE_TYPES: SceneType[] = ['title', 'feature', 'stat', 'bullets', 'cta'];
 
-const toScripts = (raw: unknown): Script[] => {
+/** نفس إصلاح الكلمات المتقطعة على كل نصوص الستوري بورد قبل تظبيطه. */
+const cleanDeep = (value: unknown, depth = 0): unknown => {
+  if (typeof value === 'string') return cleanArabic(value);
+  if (depth > 4 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((entry) => cleanDeep(entry, depth + 1));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, cleanDeep(entry, depth + 1)]),
+  );
+};
+
+const toScripts = (raw: unknown, targetSeconds: number): Script[] => {
   if (!Array.isArray(raw)) return [];
   const scripts: Script[] = [];
   for (const item of raw) {
-    const entry = item as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown};
+    const entry = item as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown; storyboard?: unknown};
     const beats: ScriptBeat[] = Array.isArray(entry.beats)
       ? entry.beats
           .map((beat) => {
@@ -59,12 +70,22 @@ const toScripts = (raw: unknown): Script[] => {
       : [];
     if (beats.length === 0) continue;
     const kind = KINDS.includes(entry.kind as ScriptKind) ? (entry.kind as ScriptKind) : 'commercial';
-    scripts.push({
+    const script: Script = {
       kind,
       title: typeof entry.title === 'string' && entry.title.trim() ? cleanArabic(entry.title) : 'سيناريو',
       logline: typeof entry.logline === 'string' ? cleanArabic(entry.logline) : '',
       beats,
-    });
+    };
+    // الستوري بورد اختياري: لو الدالة رجّعته بنظبطه ونعلّقه على السكربت،
+    // ولو مش موجود أو بايظ السكربت بيكمل زي ما كان بالظبط.
+    if (entry.storyboard !== undefined) {
+      const storyboard = fitStoryboard(cleanDeep(entry.storyboard), {
+        targetSeconds,
+        fallbackTitle: script.title,
+      });
+      if (storyboard) (script as any).storyboard = storyboard;
+    }
+    scripts.push(script);
   }
   return scripts;
 };
@@ -113,11 +134,11 @@ export const generateWithGemini = async (
         message: data?.error?.message ?? `الدالة رجعت خطأ (${response.status}).`,
       };
     }
-    const rawScripts = toScripts(data.scripts);
+    const targetSeconds = request.durationSeconds ?? 30;
+    const rawScripts = toScripts(data.scripts, targetSeconds);
     const styleId = (request.styleId ?? 'typo') as StyleId;
-    const scripts = rawScripts.map((script) =>
-      fitScriptToStyle(script, styleId, request.durationSeconds ?? 30),
-    );
+    // fitScriptToStyle بينشر السكربت (...script) فالستوري بورد بيعدي معاه.
+    const scripts = rawScripts.map((script) => fitScriptToStyle(script, styleId, targetSeconds));
     if (scripts.length === 0) {
       return {ok: false, code: 'bad_output', message: 'رد الموديل مش مفهوم، جرب تاني.'};
     }

@@ -114,6 +114,10 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
       targetSeconds: target,
       script: fitted,
       scriptSource: kind,
+      // لو السكربت جاي بستوري بورد إخراج، المعاينة والتصدير بيشتغلوا بالمحرك
+      // الديناميكي (حركة من السكربت)؛ من غيره القوالب الكلاسيكية زي ما هي.
+      engine: fitted.storyboard ? 'dynamic' : 'classic',
+      storyboard: fitted.storyboard ?? null,
       scenes: withImages(scenesFromFittedScript(fitted, project.styleId, target)),
     }));
     if (advance) onNext();

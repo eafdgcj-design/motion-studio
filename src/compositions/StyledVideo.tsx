@@ -13,6 +13,7 @@ import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
 import {SceneAudio} from './scenes/sceneAudio';
 import {skinFor} from './scenes/skins';
+import {DynamicVideo} from './dynamic/DynamicVideo';
 
 /**
  * فيديو المشروع بالأنماط الستة الحقيقية.
@@ -57,6 +58,11 @@ const SceneFade: React.FC<{durationInFrames: number; children: React.ReactNode}>
 };
 
 export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({project, muted}) => {
+  // المحرك الديناميكي: المشاهد بتتبني من الستوري بورد، والقالب لغة بصرية بس.
+  // القوالب الستة الكلاسيكية زي ما هي لأي مشروع من غير ستوري بورد.
+  if (project.engine === 'dynamic' && project.storyboard?.beats?.length) {
+    return <DynamicVideo project={project} muted={muted} />;
+  }
   const Component = STYLED[project.styleId];
   const skin = skinFor(project.styleId);
   if (!Component || !skin) return <ProjectVideo project={project} />;

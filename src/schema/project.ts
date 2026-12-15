@@ -4,7 +4,11 @@
  * exported and rendered without touching design code.
  */
 
+import type {Storyboard} from './storyboard';
+import {storyboardSeconds} from './storyboard';
+
 export const SCHEMA_VERSION = 1;
+export type {Storyboard, StoryboardBeat} from './storyboard';
 
 export const STYLE_IDS = [
   'kinetic',
@@ -49,6 +53,8 @@ export type Script = {
   title: string;
   logline: string;
   beats: ScriptBeat[];
+  /** ستوري بورد الإخراج الديناميكي: الحركة بتتبني منه مش من قالب ثابت. */
+  storyboard?: Storyboard;
 };
 
 export type VoiceSettings = {
@@ -80,6 +86,8 @@ export type AudioSettings = {
   voiceId: string | null;
   /** مستوى التعليق 0..1. */
   voiceVolume: number;
+  /** سرعة التعليق 0.8..1.3 — بتتبعت لتوجيه الأداء في دالة الصوت. */
+  voiceSpeed: number;
   /** لو التعليق أطول من الفيديو، الفيديو بيتمدّ عليه. */
   extendToVoice: boolean;
   /** رابط تشغيل مؤقت (blob) — بيتحسب من المكتبة وقت الفتح، مش بيتحفظ. */
@@ -100,6 +108,7 @@ export const DEFAULT_AUDIO: AudioSettings = {
   voiceName: 'Kore',
   voiceId: null,
   voiceVolume: 1,
+  voiceSpeed: 1.05,
   extendToVoice: true,
 };
 
@@ -118,6 +127,9 @@ export type Project = {
   styleId: StyleId;
   format: ProjectFormat;
   scenes: Scene[];
+  /** classic = القوالب الستة الثابتة، dynamic = محرك المشاهد من الستوري بورد. */
+  engine?: 'classic' | 'dynamic';
+  storyboard?: Storyboard | null;
   script: Script | null;
   scriptSource: 'demo' | 'gemini' | 'manual';
   /** المدة اللي المستخدم اختارها في خطوة الفكرة (١٥/٣٠/٤٥ ثانية). */
@@ -312,7 +324,10 @@ export const sceneSeconds = (scene: Scene): number => {
 };
 
 export const totalSeconds = (project: Project): number => {
-  const scenes = project.scenes.reduce((sum, scene) => sum + sceneSeconds(scene), 0);
+  const scenes =
+    project.engine === 'dynamic' && project.storyboard
+      ? storyboardSeconds(project.storyboard)
+      : project.scenes.reduce((sum, scene) => sum + sceneSeconds(scene), 0);
   const audio = project.audio;
   // التعليق الصوتي بيمدّ التايم لاين لو أطول من المشاهد.
   if (audio?.extendToVoice && audio.voiceId && audio.voiceSeconds) {
@@ -402,6 +417,8 @@ export const validateProject = (input: unknown): Validation => {
       styleId: record.styleId as StyleId,
       format: {width: format2.width, height: format2.height, fps: format2.fps},
       scenes,
+      engine: record.engine === 'dynamic' ? 'dynamic' : 'classic',
+      storyboard: (record.storyboard as Storyboard | null) ?? null,
       script: (record.script as Script | null) ?? null,
       scriptSource:
         record.scriptSource === 'gemini' || record.scriptSource === 'demo' ? record.scriptSource : 'manual',
