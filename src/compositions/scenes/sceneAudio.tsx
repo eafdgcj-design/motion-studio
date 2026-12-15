@@ -1,6 +1,5 @@
 import React from 'react';
-import {Sequence, staticFile} from 'remotion';
-import {Audio} from '@remotion/media';
+import {Audio, Sequence, staticFile} from 'remotion';
 import type {Scene} from '../../schema/project';
 import type {Skin} from './skins';
 
