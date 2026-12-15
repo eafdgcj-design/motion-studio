@@ -63,10 +63,17 @@ const STYLE_BRIEF: Record<string, string> = {
   doodle: 'doodle/اسكتش ورقي: خطوات تفكير، سؤال وجواب، تصحيح ذاتي ("فكرنا… لكن")، بلغة بسيطة زي حد بيرسم على ورقة.',
 };
 
-const buildPrompt = (styleBrief: string, sceneCount: number, durationSeconds: number): string => `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
+const ASPECT_BRIEF: Record<string, string> = {
+  portrait: 'الكادر رأسي (ريلز/ستوري): جمل قصيرة جدًا، ٧ كلمات كحد أقصى للعنوان.',
+  landscape: 'الكادر أفقي (يوتيوب): الجملة تقدر توصل ٩ كلمات، والسطر التوضيحي يوضّح أكتر.',
+  square: 'الكادر مربع: جمل متوسطة، ٨ كلمات كحد أقصى للعنوان.',
+};
+
+const buildPrompt = (styleBrief: string, aspectBrief: string, sceneCount: number, durationSeconds: number): string => `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
 المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية).
 روح السيناريو لازم تخدم النمط البصري:
 ${styleBrief}
+شكل الكادر: ${aspectBrief}
 كل مشهد لازم يكون بالشكل ده بالظبط:
 {"type":"title|feature|stat|bullets|cta","title":"جملة قصيرة","subtitle":"سطر صغير","items":["نقطة","نقطة"],"bigNumber":"3x"}
 - "type" لازم واحد من الخمسة دول.
@@ -94,7 +101,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return fail('rate_limited', 'طلبات كتير في وقت قصير. استنى شوية وجرب تاني.', 429);
 
-  let payload: {idea?: unknown; language?: unknown; styleId?: unknown; durationSeconds?: unknown};
+  let payload: {idea?: unknown; language?: unknown; styleId?: unknown; durationSeconds?: unknown; aspect?: unknown};
   try {
     payload = await req.json();
   } catch {
@@ -106,6 +113,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (idea.length > MAX_IDEA_CHARS) return fail('invalid_request', `الفكرة أطول من ${MAX_IDEA_CHARS} حرف.`, 400);
 
   const styleId = typeof payload.styleId === 'string' ? payload.styleId : '';
+  const aspectRaw = typeof payload.aspect === 'string' ? payload.aspect : '';
+  const aspect = aspectRaw === 'landscape' || aspectRaw === 'square' ? aspectRaw : 'portrait';
   const requestedDuration = Number(payload.durationSeconds);
   const durationSeconds = Number.isFinite(requestedDuration)
     ? Math.min(60, Math.max(10, Math.round(requestedDuration)))
@@ -127,7 +136,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
           body: JSON.stringify({
             contents: [
-              {role: 'user', parts: [{text: `${buildPrompt(styleBriefFor(styleId), sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
+              {role: 'user', parts: [{text: `${buildPrompt(styleBriefFor(styleId), ASPECT_BRIEF[aspect], sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
             ],
             generationConfig: {temperature: 0.9, responseMimeType: 'application/json', maxOutputTokens: 2048},
           }),

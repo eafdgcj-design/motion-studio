@@ -67,8 +67,13 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
             <Button variant="secondary" onClick={prev} disabled={step === 0}>
               الخطوة السابقة
             </Button>
-            <Button variant="primary" onClick={next} disabled={step === STEPS.length - 1}>
-              الخطوة الجاية
+            <Button
+              variant="primary"
+              onClick={next}
+              disabled={step === STEPS.length - 1 || (step === 0 && !project.script)}
+              title={step === 0 && !project.script ? 'اكتب فكرتك واضغط «أنشئ الفيديو بالذكاء الاصطناعي» الأول' : undefined}
+            >
+              {step === 0 && !project.script ? 'أنشئ الفيديو الأول' : 'الخطوة الجاية'}
             </Button>
           </div>
         </div>

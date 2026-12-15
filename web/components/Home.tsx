@@ -42,11 +42,6 @@ type Props = {
 const styleName = (id: string): string =>
   MUTQIN_STYLES.find((style) => style.id === id)?.name ?? STYLE_META.find((style) => style.id === id)?.name ?? id;
 
-const styleAccent = (id: string): string =>
-  MUTQIN_STYLES.find((style) => style.id === id)?.swatch.accent ??
-  STYLE_META.find((style) => style.id === id)?.swatch.accent ??
-  '#2ee6c5';
-
 export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onSettings}) => {
   const recent = projects.slice(0, 4);
   return (

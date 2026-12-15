@@ -52,7 +52,13 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
         setFailure('المولّد مش متاح في النسخة دي. تقدر تكمل بسيناريو جاهز وتعدّله بنفسك.');
         return;
       }
-      const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target});
+      const aspect: 'portrait' | 'landscape' | 'square' =
+        project.format.width === project.format.height
+          ? 'square'
+          : project.format.width > project.format.height
+            ? 'landscape'
+            : 'portrait';
+      const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target, aspect, language: 'ar'});
       if (live.ok) {
         setScripts(live.scripts);
         setSource('gemini');

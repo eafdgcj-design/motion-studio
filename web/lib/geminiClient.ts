@@ -64,6 +64,9 @@ export type GeminiRequest = {
   idea: string;
   styleId?: string;
   durationSeconds?: number;
+  /** اتجاه الكادر: رأسي (ريلز/ستوري) أو أفقي (يوتيوب) — بيأثر على طول الجملة. */
+  aspect?: 'portrait' | 'landscape' | 'square';
+  language?: string;
   signal?: AbortSignal;
 };
 
@@ -82,7 +85,13 @@ export const generateWithGemini = async (
     const response = await fetch(GEMINI_ENDPOINT, {
       method: 'POST',
       headers: {'content-type': 'application/json'},
-      body: JSON.stringify({idea, styleId: request.styleId, durationSeconds: request.durationSeconds}),
+      body: JSON.stringify({
+        idea,
+        styleId: request.styleId,
+        durationSeconds: request.durationSeconds,
+        aspect: request.aspect,
+        language: request.language ?? 'ar',
+      }),
       signal,
     });
     const data = (await response.json().catch(() => null)) as
