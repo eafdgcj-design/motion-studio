@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import type {Scene, SceneType} from '../../schema/project';
 import type {Skin} from './skins';
+import {CardSurface, DoodleMark, GlowOrb, KineticLines, MapPin, PulseRing, Tape, TopoGrid} from './styleChrome';
 
 /**
  * محرك المشاهد المتنوعة: كل نوع مشهد ليه تصميم وحركة مختلفة، جوّه جلد النمط
@@ -136,56 +137,251 @@ const fillSize = (text: string, maxFont: number, maxWidth: number, maxLines: num
 const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
   const lines = Math.min(4, Math.max(2, Math.ceil(chars(scene.title) / 6)));
-  const size = fillSize(scene.title, 240 * s, 0.92 * 1080 * s, lines);
+  const layout = skin.layout;
+  const size = fillSize(scene.title, (layout === 'kinetic' ? 250 : 240) * s, 0.92 * 1080 * s, lines);
   const barGrow = interpolate(frame, [6, 26], [0, 1], {...CLAMP, easing: OUT});
   const pulse = interpolate(frame, [22, 26, 32], [1, 1.06, 1], CLAMP);
-  return (
+
+  const headline = (
     <div
       style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 30 * s,
-        padding: '6%',
-        direction: 'rtl',
-        textAlign: 'center',
+        fontFamily: skin.font,
+        fontSize: size,
+        fontWeight: layout === 'kinetic' ? 900 : 700,
+        lineHeight: 1.3,
+        paddingTop: 10 * s,
+        color: skin.ink,
+        letterSpacing: '-0.02em',
+        transform: `scale(${pulse})`,
+        opacity: enter,
+        position: 'relative',
       }}
     >
-      <div style={{opacity: enter, transform: `translateY(${(1 - enter) * -18 * s}px)`, marginBottom: 10 * s}}>
-        <SceneIcon type="title" color={skin.muted} accent={skin.accent} size={150 * s} />
+      {scene.title}
+      {layout === 'doodle' ? (
+        <DoodleMark
+          kind="circle"
+          color={skin.accent}
+          s={s}
+          width={640}
+          height={230}
+          style={{left: '50%', top: '50%', transform: 'translate(-50%, -50%)', opacity: 0.75, zIndex: -1}}
+        />
+      ) : null}
+      {layout === 'kinetic' ? (
+        <div style={{position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)'}}>
+          <PulseRing color={skin.accent} s={s} frame={frame} fps={fps} size={560} />
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const subtitle = (
+    <div
+      style={{
+        fontFamily: skin.font,
+        fontSize: 54 * s,
+        fontWeight: 500,
+        color: skin.muted,
+        opacity: interpolate(frame, [14, 30], [0, 1], CLAMP),
+        maxWidth: '92%',
+        position: 'relative',
+      }}
+    >
+      {scene.subtitle || ''}
+      {layout === 'doodle' ? (
+        <DoodleMark
+          kind="underline"
+          color={skin.accent}
+          s={s}
+          width={320}
+          height={60}
+          style={{left: '50%', bottom: -34 * s, transform: 'translateX(-50%)'}}
+        />
+      ) : null}
+    </div>
+  );
+
+  const frameStyle: React.CSSProperties = {
+    position: 'absolute',
+    inset: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '6%',
+    direction: 'rtl',
+    textAlign: 'center',
+  };
+
+  // kinetic: مفيش أيقونة ولا صندوق — نص ضخم وخطوط هندسية ونبضة تأكيد.
+  if (layout === 'kinetic') {
+    return (
+      <div style={frameStyle}>
+        <KineticLines skin={skin} s={s} frame={frame} />
+        <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 * s, width: '100%'}}>
+          {headline}
+          <div style={{height: 10 * s, width: `${barGrow * 64}%`, background: skin.accent, borderRadius: 999}} />
+          {subtitle}
+        </div>
       </div>
-      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30 * s, width: '100%'}}>
+    );
+  }
+
+  // bento: شبكة غير متماثلة — بلوك عريض للعنوان + بلوك للسطر + مربع لون.
+  if (layout === 'bento') {
+    return (
+      <div style={{...frameStyle, justifyContent: 'center'}}>
+        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20 * s, width: '100%', alignContent: 'center'}}>
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              background: skin.surface,
+              borderRadius: skin.radius * s,
+              border: `${1.5 * s}px solid ${skin.border}`,
+              padding: `${40 * s}px ${34 * s}px`,
+              boxShadow: `0 ${14 * s}px ${30 * s}px rgba(19,45,43,0.12)`,
+            }}
+          >
+            {headline}
+          </div>
+          <div
+            style={{
+              background: skin.surface,
+              borderRadius: skin.radius * s,
+              border: `${1.5 * s}px solid ${skin.border}`,
+              padding: `${30 * s}px ${28 * s}px`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {subtitle}
+          </div>
+          <div
+            style={{
+              background: skin.accent,
+              borderRadius: skin.radius * s,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: skin.onAccent,
+              fontFamily: skin.font,
+              fontSize: 74 * s,
+              fontWeight: 800,
+              opacity: enter,
+            }}
+          >
+            {scene.bigNumber || '٠١'}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // paper: ورقة ممزقة بشريط لاصق.
+  if (layout === 'paper') {
+    return (
+      <div style={frameStyle}>
         <div
           style={{
-            fontFamily: skin.font,
-            fontSize: size,
-            fontWeight: 700,
-            lineHeight: 1.3,
-            paddingTop: 10 * s,
-            color: skin.ink,
-            letterSpacing: '-0.02em',
-            transform: `scale(${pulse})`,
-            opacity: enter,
+            position: 'relative',
+            background: skin.surface,
+            padding: `${64 * s}px ${54 * s}px`,
+            maxWidth: '92%',
+            clipPath:
+              'polygon(1.2% 2.4%, 14% 0.6%, 36% 2%, 61% 0.3%, 85% 1.8%, 98.8% 0.4%, 99.4% 24%, 98.4% 52%, 99.6% 78%, 98.6% 98.4%, 74% 99.2%, 48% 98%, 24% 99.6%, 6% 98.2%, 1% 99%, 0.4% 70%, 1.8% 44%, 0.2% 22%)',
+            transform: 'rotate(-1.1deg)',
+            boxShadow: `0 ${24 * s}px ${48 * s}px rgba(23,47,66,0.22)`,
           }}
         >
-          {scene.title}
+          <Tape skin={skin} s={s} />
+          <Tape skin={skin} s={s} flip />
+          <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 * s}}>
+            {headline}
+            <div style={{height: 8 * s, width: `${barGrow * 60}%`, background: skin.accent, borderRadius: 999}} />
+            {subtitle}
+          </div>
         </div>
-        <div style={{height: 8 * s, width: `${barGrow * 72}%`, background: skin.accent, borderRadius: 999}} />
       </div>
+    );
+  }
+
+  // glass: هالة متحركة + لوح زجاجي.
+  if (layout === 'glass') {
+    return (
+      <div style={frameStyle}>
+        <GlowOrb skin={skin} s={s} frame={frame} fps={fps} />
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            padding: `${56 * s}px ${44 * s}px`,
+            borderRadius: (skin.radius + 12) * s,
+            background:
+              'linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.07) 55%, rgba(255,255,255,0.16))',
+            border: `${2 * s}px solid rgba(255,255,255,0.5)`,
+            backdropFilter: `blur(${22 * s}px)`,
+            boxShadow: `inset 0 ${2 * s}px ${20 * s}px rgba(255,255,255,0.3), 0 ${20 * s}px ${50 * s}px rgba(0,0,0,0.35)`,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 24 * s,
+          }}
+        >
+          {headline}
+          <div style={{height: 8 * s, width: `${barGrow * 62}%`, background: skin.accent, borderRadius: 999}} />
+          {subtitle}
+        </div>
+      </div>
+    );
+  }
+
+  // doodle: ورقة اسكتش بخطوط مرسومة باليد.
+  if (layout === 'doodle') {
+    return (
+      <div style={frameStyle}>
+        <div style={{position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30 * s}}>
+          {headline}
+          <DoodleMark
+            kind="arrow"
+            color={skin.accent2}
+            s={s}
+            width={300}
+            height={150}
+            style={{right: -110 * s, top: '58%', opacity: 0.85}}
+          />
+          <div style={{height: 6 * s, width: `${barGrow * 56}%`, background: skin.accent, borderRadius: 999}} />
+          {subtitle}
+        </div>
+      </div>
+    );
+  }
+
+  // map: كنتور + مسار منقط + علامة موقع.
+  return (
+    <div style={frameStyle}>
+      <TopoGrid skin={skin} s={s} />
+      <MapPin skin={skin} s={s * 1.6} x={78} y={13} label={scene.subtitle ? '' : 'الموقع'} />
       <div
         style={{
-          fontFamily: skin.font,
-          fontSize: 54 * s,
-          fontWeight: 500,
-          color: skin.muted,
-          opacity: interpolate(frame, [14, 30], [0, 1], CLAMP),
-          maxWidth: '92%',
+          position: 'relative',
+          width: '100%',
+          background: skin.surface,
+          border: `${2 * s}px solid ${skin.border}`,
+          borderTop: `${10 * s}px solid ${skin.accent}`,
+          borderRadius: 8 * s,
+          padding: `${46 * s}px ${36 * s}px`,
+          boxShadow: `0 ${14 * s}px ${30 * s}px rgba(27,48,46,0.16)`,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 22 * s,
         }}
       >
-        {scene.subtitle || ''}
+        {headline}
+        <div style={{height: 6 * s, width: `${barGrow * 58}%`, background: skin.accent2, borderRadius: 999}} />
+        {subtitle}
       </div>
     </div>
   );
@@ -284,6 +480,48 @@ const FeatureScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
 
 const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   const items = scene.items.slice(0, 4);
+  const layout = skin.layout;
+  const bento = layout === 'bento';
+
+  const header = (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 16 * s}}>
+      <div
+        style={{
+          fontFamily: skin.font,
+          fontSize: fillSize(scene.title, 120 * s, 0.9 * 1080 * s, 2),
+          fontWeight: 700,
+          color: skin.ink,
+          lineHeight: 1.18,
+        }}
+      >
+        {scene.title}
+      </div>
+      <div style={{height: 7 * s, width: '34%', background: skin.accent, borderRadius: 999}} />
+    </div>
+  );
+
+  const numberBadge = (index: number) => (
+    <span
+      style={{
+        width: bento ? 78 * s : 84 * s,
+        height: bento ? 78 * s : 84 * s,
+        borderRadius: layout === 'doodle' ? 999 : 18 * s,
+        background: layout === 'kinetic' ? 'transparent' : skin.accent,
+        color: layout === 'kinetic' ? skin.accent : skin.onAccent,
+        border: layout === 'kinetic' ? `${3 * s}px solid ${skin.accent}` : 'none',
+        fontFamily: skin.font,
+        fontWeight: 800,
+        fontSize: 40 * s,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {index + 1}
+    </span>
+  );
+
   return (
     <div
       style={{
@@ -296,88 +534,50 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
         direction: 'rtl',
       }}
     >
-      <div style={{display: 'flex', flexDirection: 'column', gap: 16 * s}}>
-        <div
-          style={{
-            fontFamily: skin.font,
-            fontSize: fillSize(scene.title, 120 * s, 0.9 * 1080 * s, 2),
-            fontWeight: 700,
-            color: skin.ink,
-            lineHeight: 1.12,
-          }}
-        >
-          {scene.title}
-        </div>
-        <div style={{height: 7 * s, width: '34%', background: skin.accent, borderRadius: 999}} />
-      </div>
+      {layout === 'glass' ? <GlowOrb skin={skin} s={s} frame={frame} fps={fps} /> : null}
+      {layout === 'map' ? <TopoGrid skin={skin} s={s} /> : null}
+      {layout === 'kinetic' ? <KineticLines skin={skin} s={s} frame={frame} /> : null}
+      <div style={{position: 'relative'}}>{header}</div>
+
       <div
         style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns: '1fr',
-          gridAutoRows: 'min-content',
-          alignContent: 'space-between',
-          gap: 22 * s,
+          gridTemplateColumns: bento ? '1fr 1fr' : '1fr',
+          gridAutoRows: '1fr',
+          alignContent: 'stretch',
+          gap: bento ? 20 * s : 22 * s,
           paddingTop: 10 * s,
+          position: 'relative',
         }}
       >
         {items.map((item, index) => {
           const enter = spring({frame: frame - 8 - index * 7, fps, config: {damping: 16, mass: 0.6}});
+          const span = bento && (index === 0 || (items.length % 2 === 1 && index === items.length - 1)) ? '1 / -1' : 'auto';
           return (
-            <div
-              key={`${item}-${index}`}
-              style={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 26 * s,
-                padding: `${38 * s}px ${34 * s}px`,
-                overflow: 'hidden',
-                borderRadius: skin.radius * s,
-                background: skin.surface,
-                border: `${2 * s}px solid ${skin.border}`,
-                borderRight: `${7 * s}px solid ${skin.accent}`,
-                boxShadow: `0 ${12 * s}px ${28 * s}px rgba(0,0,0,0.10)`,
-                opacity: enter,
-                transform: `translateY(${(1 - enter) * 26 * s}px)`,
-              }}
-            >
-              <span
+            <div key={`${item}-${index}`} style={{gridColumn: span, opacity: enter, transform: `translateY(${(1 - enter) * 26 * s}px)`}}>
+              <CardSurface
+                skin={skin}
+                s={s}
                 style={{
-                  position: 'absolute',
-                  left: -6 * s,
-                  bottom: -34 * s,
-                  fontFamily: skin.font,
-                  fontSize: 190 * s,
-                  fontWeight: 700,
-                  color: skin.accent,
-                  opacity: 0.07,
-                  lineHeight: 1,
+                  padding: `${bento ? 32 * s : 34 * s}px ${bento ? 28 * s : 32 * s}px`,
+                  minHeight: bento ? 150 * s : undefined,
+                  height: '100%',
                 }}
               >
-                {index + 1}
-              </span>
-              <span
-                style={{
-                  width: 84 * s,
-                  height: 84 * s,
-                  borderRadius: 18 * s,
-                  background: skin.accent,
-                  color: skin.onAccent,
-                  fontFamily: skin.font,
-                  fontWeight: 700,
-                  fontSize: 40 * s,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                {index + 1}
-              </span>
-              <span style={{fontFamily: skin.font, fontSize: 74 * s, fontWeight: 600, color: skin.ink, lineHeight: 1.35}}>
-                {item}
-              </span>
+                {numberBadge(index)}
+                <span
+                  style={{
+                    fontFamily: skin.font,
+                    fontSize: (bento ? 62 : layout === 'kinetic' ? 80 : 70) * s,
+                    fontWeight: 600,
+                    color: skin.ink,
+                    lineHeight: 1.35,
+                  }}
+                >
+                  {item}
+                </span>
+              </CardSurface>
             </div>
           );
         })}

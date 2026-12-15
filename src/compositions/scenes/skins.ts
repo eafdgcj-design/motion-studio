@@ -19,6 +19,8 @@ export type Skin = {
   radius: number;
   /** زخرفة الخلفية المميزة للنمط. */
   texture: 'grid' | 'paper' | 'dots' | 'map' | 'glass' | 'type';
+  /** اللغة الهندسية للنمط: هي اللي بتغيّر شكل المشهد نفسه، مش اللون بس. */
+  layout: 'kinetic' | 'bento' | 'paper' | 'glass' | 'doodle' | 'map';
 };
 
 export const SKINS: Record<string, Skin> = {
@@ -35,6 +37,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 28,
     texture: 'grid',
+    layout: 'bento',
   },
   paper: {
     id: 'paper',
@@ -49,6 +52,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 6,
     texture: 'paper',
+    layout: 'paper',
   },
   typo: {
     id: 'typo',
@@ -63,6 +67,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 8,
     texture: 'type',
+    layout: 'kinetic',
   },
   map: {
     id: 'map',
@@ -77,6 +82,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 8,
     texture: 'map',
+    layout: 'map',
   },
   glass: {
     id: 'glass',
@@ -91,6 +97,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 20,
     texture: 'glass',
+    layout: 'glass',
   },
   doodle: {
     id: 'doodle',
@@ -105,6 +112,7 @@ export const SKINS: Record<string, Skin> = {
     font: "'IBM Plex Sans Arabic', sans-serif",
     radius: 16,
     texture: 'dots',
+    layout: 'doodle',
   },
 };
 

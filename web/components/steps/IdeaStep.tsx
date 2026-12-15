@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
-import {scenesFromScript} from '../../../src/schema/project';
+import {MUTQIN_STYLES, scenesFromScript} from '../../../src/schema/project';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
 import {generateWithGemini, isGeminiConfigured} from '../../lib/geminiClient';
 import {Button, Card, SectionTitle} from '../ui';
@@ -14,11 +14,18 @@ type Props = {
 };
 
 const TARGETS = [15, 30, 45] as const;
+const SIZES = [
+  {label: '9:16', hint: 'ريلز', value: {width: 1080, height: 1920, fps: 30}},
+  {label: '1:1', hint: 'مربع', value: {width: 1080, height: 1080, fps: 30}},
+  {label: '16:9', hint: 'يوتيوب', value: {width: 1920, height: 1080, fps: 30}},
+];
+
+const countFor = (target: number): number => (target <= 15 ? 3 : target <= 30 ? 4 : 6);
 
 /** يظبط عدد المشاهد ومدة كل مشهد على المدة اللي المستخدم اختارها. */
 const shapeToTarget = (scenes: Scene[], targetSeconds: number): Scene[] => {
   if (scenes.length === 0) return scenes;
-  const wanted = Math.max(3, Math.min(6, Math.round(targetSeconds / 4.5)));
+  const wanted = countFor(targetSeconds);
   const picked = scenes.slice(0, Math.min(wanted, scenes.length));
   const per = Math.round(Math.max(3, Math.min(8, targetSeconds / picked.length)) * 2) / 2;
   return picked.map((scene) => ({...scene, seconds: per}));
@@ -29,34 +36,43 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   const [target, setTarget] = useState<number>(project.targetSeconds ?? 30);
   const [scripts, setScripts] = useState<Script[]>([]);
   const [source, setSource] = useState<'demo' | 'gemini' | null>(null);
-  const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const style = MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? MUTQIN_STYLES[0];
 
   const run = async (): Promise<void> => {
     setLoading(true);
-    setNotice('');
+    setFailure('');
     try {
-      if (isGeminiConfigured()) {
-        const live = await generateWithGemini(idea);
-        if (live.ok) {
-          setScripts(live.scripts);
-          setSource('gemini');
-          setNotice('');
-          return;
-        }
-        const demo = await generateScripts(idea, '');
-        setScripts(demo.scripts);
-        setSource('demo');
-        setNotice('المولّد مش متاح دلوقتي، فدي اقتراحات جاهزة تقدر تعدّلها.');
+      if (!isGeminiConfigured()) {
+        setFailure('المولّد مش متاح في النسخة دي. تقدر تكمل بسيناريو جاهز وتعدّله بنفسك.');
         return;
       }
+      const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target});
+      if (live.ok) {
+        setScripts(live.scripts);
+        setSource('gemini');
+        return;
+      }
+      setScripts([]);
+      setSource(null);
+      setFailure(`المولّد مرجّعش سيناريوهات (${live.code}): ${live.message}`);
+    } finally {
+      setLoading(false);
+      update((current) => ({...current, idea, targetSeconds: target}));
+    }
+  };
+
+  const useTemplate = async (): Promise<void> => {
+    setLoading(true);
+    try {
       const demo = await generateScripts(idea, '');
       setScripts(demo.scripts);
       setSource('demo');
-      setNotice('');
+      setFailure('');
     } finally {
       setLoading(false);
-      update((current) => ({...current, idea}));
     }
   };
 
@@ -75,41 +91,95 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   return (
     <div className="stack">
       <Card>
-        <SectionTitle title="فكرة الفيديو" subtitle="اكتب فكرتك في جملة، واختار المدة اللي محتاجها." />
-        <textarea
-          className="textarea"
-          value={idea}
-          placeholder="مثال: إعلان لسكن طلابي في دمنهور قريب من الجامعة"
-          onChange={(event) => setIdea(event.target.value)}
-        />
-        <div className="row" style={{marginTop: 14, gap: 8, flexWrap: 'wrap'}}>
-          <span className="small">المدة المستهدفة:</span>
-          {TARGETS.map((value) => (
-            <Button
-              key={value}
-              variant={target === value ? 'primary' : 'secondary'}
-              small
-              onClick={() => setTarget(value)}
+        <SectionTitle title="الفكرة والشكل" subtitle="اختار الشكل والمقاس والمدة، واكتب فكرتك — والمولّد يكتب على روح الشكل." />
+
+        <div className="grid two style-grid">
+          {MUTQIN_STYLES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`style-tile ${project.styleId === item.id ? 'selected' : ''}`}
+              onClick={() => update((current) => ({...current, styleId: item.id}))}
             >
+              <div
+                className="style-tile-preview"
+                style={{
+                  background: `linear-gradient(140deg, ${item.swatch.accent}, ${item.swatch.accent2} 58%, ${item.swatch.bg})`,
+                  color: item.swatch.text,
+                }}
+              >
+                <span>{item.tagline}</span>
+              </div>
+              <strong>{item.name}</strong>
+            </button>
+          ))}
+        </div>
+
+        <div className="row" style={{marginTop: 16, gap: 8, flexWrap: 'wrap'}}>
+          <span className="small">المقاس:</span>
+          {SIZES.map((size) => {
+            const selected = project.format.width === size.value.width && project.format.height === size.value.height;
+            return (
+              <Button
+                key={size.label}
+                variant={selected ? 'primary' : 'secondary'}
+                small
+                onClick={() => update((current) => ({...current, format: size.value}))}
+              >
+                <span dir="ltr">{size.label}</span> · {size.hint}
+              </Button>
+            );
+          })}
+        </div>
+
+        <div className="row" style={{marginTop: 10, gap: 8, flexWrap: 'wrap'}}>
+          <span className="small">المدة:</span>
+          {TARGETS.map((value) => (
+            <Button key={value} variant={target === value ? 'primary' : 'secondary'} small onClick={() => setTarget(value)}>
               {value} ثانية
             </Button>
           ))}
         </div>
-        <div className="row" style={{marginTop: 16}}>
+
+        <textarea
+          className="textarea"
+          style={{marginTop: 14}}
+          value={idea}
+          placeholder={`مثال: إعلان لسكن طلابي في دمنهور قريب من الجامعة — بستايل «${style.name}»`}
+          onChange={(event) => setIdea(event.target.value)}
+        />
+
+        <div className="row" style={{marginTop: 16, gap: 8, flexWrap: 'wrap'}}>
           <Button variant="primary" onClick={() => void run()} disabled={loading || idea.trim().length < 3}>
             {loading ? 'بيجهّز…' : 'اقترح ٣ سيناريوهات'}
           </Button>
+          <span className="small">الشكل: {style.name}</span>
         </div>
-        {notice ? (
-          <div className={`notice ${source === 'gemini' ? 'info' : 'demo'}`} style={{marginTop: 14}}>
-            {notice}
+
+        {failure ? (
+          <div className="notice demo" style={{marginTop: 14}}>
+            <div style={{fontWeight: 700, marginBottom: 6}}>المولّد مش شغال دلوقتي — مفيش سيناريوهات اتولّدت.</div>
+            <div className="small" style={{marginBottom: 10}}>
+              {failure}
+            </div>
+            <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+              <Button variant="primary" small onClick={() => void run()} disabled={loading}>
+                إعادة المحاولة
+              </Button>
+              <Button variant="secondary" small onClick={() => void useTemplate()} disabled={loading}>
+                استخدم مثال جاهز وعدّله
+              </Button>
+            </div>
           </div>
         ) : null}
       </Card>
 
       {scripts.length > 0 ? (
         <Card>
-          <SectionTitle title="اختار سيناريو" subtitle="دوس على السيناريو اللي يعجبك ونكمّل." />
+          <SectionTitle
+            title="اختار سيناريو"
+            subtitle={source === 'gemini' ? 'مكتوب على روح الشكل اللي اخترته.' : 'مثال جاهز — عدّله بعد الاختيار.'}
+          />
           <div className="stack" style={{gap: 12}}>
             {scripts.map((script) => {
               const selected = project.script?.title === script.title && project.script?.kind === script.kind;

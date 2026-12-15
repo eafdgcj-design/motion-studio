@@ -54,17 +54,38 @@ const limited = (ip: string): boolean => {
   return false;
 };
 
-const PROMPT = `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
-المستخدم هيديك فكرة فيديو. رجّع ٣ سيناريوهات مختلفة، كل واحد ٤ لـ ٦ مشاهد.
+const STYLE_BRIEF: Record<string, string> = {
+  typo: 'kinetic/تايبوغرافي: جمل قصيرة جدًا (٣–٥ كلمات)، كلمة واحدة هي البطل، بلا تفاصيل. الأرقام بصيغة مبالغة واحدة بس.',
+  bento: 'bento/شبكة بينتو: خطوات أو مقارنة بين خيارين أو ثلاث، كل نقطة قصيرة ومتوازية في الطول، تنفع تتحط في خلايا شبكة.',
+  paper: 'paper/كولاج ورقي: قصة متسلسلة بصوت إنساني دافي، جمل تحكي وتنتقل من لحظة للتانية، كأنها قصاصات مكتوبة بإيد.',
+  map: 'map/خريطة وبيانات: المكان أولًا بعدين المقدار. استخدم أرقام ومسافات ومناطق (مثال: "٣ دقايق من الجامعة") بدل الكلام العام.',
+  glass: 'glass/زجاج: إحساس منتج فاخر، جمل قصيرة عن الملمس والجودة والتفاصيل، بلا مبالغات رخيصة.',
+  doodle: 'doodle/اسكتش ورقي: خطوات تفكير، سؤال وجواب، تصحيح ذاتي ("فكرنا… لكن")، بلغة بسيطة زي حد بيرسم على ورقة.',
+};
+
+const buildPrompt = (styleBrief: string, sceneCount: number, durationSeconds: number): string => `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
+المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية).
+روح السيناريو لازم تخدم النمط البصري:
+${styleBrief}
 كل مشهد لازم يكون بالشكل ده بالظبط:
 {"type":"title|feature|stat|bullets|cta","title":"جملة قصيرة","subtitle":"سطر صغير","items":["نقطة","نقطة"],"bigNumber":"3x"}
 - "type" لازم واحد من الخمسة دول.
 - "items" تستخدمها مع feature أو bullets بس (٢ لـ ٤ نقط، كل نقطة ٤ كلمات كحد أقصى)، وسيبها فاضية غير كده.
 - "bigNumber" تستخدمها مع stat بس، وسيبها فاضية غير كده.
 - العنوان ٧ كلمات كحد أقصى، والعربي مصري بسيط.
+- ممنوع العبارات الكليشيه المتكررة: "الحل اللي بتدور عليه"، "ابدأ دلوقتي" في أكتر من سيناريو واحد، "أسرع من الطريقة التقليدية"، "سعر يناسب ميزانيتك". اكتب محتوى خاص بالفكرة نفسها.
+- كل سيناريو لازم يبقى مختلف عن التانيين في الزاوية والكلمات، مش نفس المشاهد بترتيب مختلف.
 رجّع JSON فقط من غير أي كلام تاني بالشكل ده:
 {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[...]}]}
 "kind" لازم يكون واحد من: commercial, story, creative.`;
+
+const styleBriefFor = (styleId: string): string => STYLE_BRIEF[styleId] ?? STYLE_BRIEF.typo;
+
+const sceneCountFor = (durationSeconds: number): number => {
+  if (durationSeconds <= 15) return 3;
+  if (durationSeconds <= 30) return 4;
+  return 6;
+};
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', {headers: cors});
@@ -73,7 +94,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return fail('rate_limited', 'طلبات كتير في وقت قصير. استنى شوية وجرب تاني.', 429);
 
-  let payload: {idea?: unknown; language?: unknown};
+  let payload: {idea?: unknown; language?: unknown; styleId?: unknown; durationSeconds?: unknown};
   try {
     payload = await req.json();
   } catch {
@@ -83,6 +104,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const idea = typeof payload.idea === 'string' ? payload.idea.trim() : '';
   if (idea.length < 3) return fail('invalid_request', 'الفكرة قصيرة أوي.', 400);
   if (idea.length > MAX_IDEA_CHARS) return fail('invalid_request', `الفكرة أطول من ${MAX_IDEA_CHARS} حرف.`, 400);
+
+  const styleId = typeof payload.styleId === 'string' ? payload.styleId : '';
+  const requestedDuration = Number(payload.durationSeconds);
+  const durationSeconds = Number.isFinite(requestedDuration)
+    ? Math.min(60, Math.max(10, Math.round(requestedDuration)))
+    : 30;
+  const sceneCount = sceneCountFor(durationSeconds);
 
   if (!API_KEY) {
     return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
@@ -98,7 +126,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           method: 'POST',
           headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
           body: JSON.stringify({
-            contents: [{role: 'user', parts: [{text: `${PROMPT}\n\nالفكرة: ${idea}`}]}],
+            contents: [
+              {role: 'user', parts: [{text: `${buildPrompt(styleBriefFor(styleId), sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
+            ],
             generationConfig: {temperature: 0.9, responseMimeType: 'application/json', maxOutputTokens: 2048},
           }),
         },

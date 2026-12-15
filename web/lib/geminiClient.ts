@@ -60,7 +60,21 @@ const toScripts = (raw: unknown): Script[] => {
   return scripts;
 };
 
-export const generateWithGemini = async (idea: string, signal?: AbortSignal): Promise<GeminiResult> => {
+export type GeminiRequest = {
+  idea: string;
+  styleId?: string;
+  durationSeconds?: number;
+  signal?: AbortSignal;
+};
+
+export const generateWithGemini = async (
+  ideaOrRequest: string | GeminiRequest,
+  maybeSignal?: AbortSignal,
+): Promise<GeminiResult> => {
+  const request: GeminiRequest =
+    typeof ideaOrRequest === 'string' ? {idea: ideaOrRequest, signal: maybeSignal} : ideaOrRequest;
+  const signal = request.signal ?? maybeSignal;
+  const idea = request.idea;
   if (!isGeminiConfigured()) {
     return {ok: false, code: 'not_configured', message: 'الدالة لسه متظبطتش، فبنستخدم الوضع التجريبي.'};
   }
@@ -68,7 +82,7 @@ export const generateWithGemini = async (idea: string, signal?: AbortSignal): Pr
     const response = await fetch(GEMINI_ENDPOINT, {
       method: 'POST',
       headers: {'content-type': 'application/json'},
-      body: JSON.stringify({idea}),
+      body: JSON.stringify({idea, styleId: request.styleId, durationSeconds: request.durationSeconds}),
       signal,
     });
     const data = (await response.json().catch(() => null)) as
