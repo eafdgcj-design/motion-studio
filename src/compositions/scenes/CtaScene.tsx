@@ -388,14 +388,14 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         padding: '6%',
         direction: 'rtl',
         display: 'grid',
-        gridTemplateRows: '1.05fr 0.95fr',
+        gridTemplateRows: '1fr 1fr',
         gap: 22 * s,
         opacity: enter,
         transform: `translateY(${(1 - enter) * 28 * s}px)`,
       }}
     >
-      <div style={{...surfaceStyle(skin, s), padding: 40 * s, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22 * s}}>
-        {title(190)}
+      <div style={{...surfaceStyle(skin, s), padding: `${52 * s}px ${40 * s}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22 * s}}>
+        {title(210)}
         {subtitle(46)}
       </div>
       <div style={{...surfaceStyle(skin, s), padding: `${30 * s}px ${30 * s}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22 * s, position: 'relative'}}>
@@ -428,12 +428,12 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         >
         <div
           style={{
-            padding: `${36 * s}px ${82 * s}px`,
+            padding: `${44 * s}px ${96 * s}px`,
             borderRadius: 999,
             background: skin.accent,
             color: skin.onAccent,
             fontFamily: skin.font,
-            fontSize: 60 * s,
+            fontSize: 72 * s,
             fontWeight: 700,
             transform: `scale(${pulse * (1 - 0.05 * press)})`,
             boxShadow: `0 ${16 * s}px ${34 * s}px ${skin.accent}55`,

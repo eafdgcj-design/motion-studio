@@ -312,15 +312,15 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   // bento: شبكة غير متماثلة — بلوك عريض للعنوان + بلوك للسطر + مربع لون.
   if (layout === 'bento') {
     return (
-      <div style={{...frameStyle, justifyContent: 'space-between', paddingTop: '10%', paddingBottom: '10%'}}>
-        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20 * s, width: '100%', alignContent: 'space-between', flex: 1}}>
+      <div style={{...frameStyle, justifyContent: 'stretch'}}>
+        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gridTemplateRows: 'auto 1fr', gap: 20 * s, width: '100%', flex: 1}}>
           <div
             style={{
               gridColumn: '1 / -1',
               background: skin.surface,
               borderRadius: skin.radius * s,
               border: `${1.5 * s}px solid ${skin.border}`,
-              padding: `${40 * s}px ${34 * s}px`,
+              padding: `${44 * s}px ${34 * s}px`,
               boxShadow: `0 ${14 * s}px ${30 * s}px rgba(19,45,43,0.12)`,
             }}
           >
@@ -331,7 +331,7 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
               background: skin.surface,
               borderRadius: skin.radius * s,
               border: `${1.5 * s}px solid ${skin.border}`,
-              padding: `${30 * s}px ${28 * s}px`,
+              padding: `${26 * s}px ${28 * s}px`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -348,7 +348,7 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
               justifyContent: 'center',
               color: skin.onAccent,
               fontFamily: skin.font,
-              fontSize: 74 * s,
+              fontSize: 170 * s,
               fontWeight: 800,
               opacity: enter,
             }}
