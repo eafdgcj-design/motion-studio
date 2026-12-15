@@ -120,15 +120,61 @@ export const CardSurface: React.FC<{
   );
 };
 
+/** سطح لوحة/كارت حسب النمط — للاستخدام جوه feature/stat/cta. */
+export const surfaceStyle = (skin: Skin, s: number): React.CSSProperties => {
+  if (skin.layout === 'kinetic') {
+    return {background: 'transparent', borderTop: `${4 * s}px solid ${skin.accent}`};
+  }
+  if (skin.layout === 'paper') {
+    return {
+      background: skin.surface,
+      clipPath:
+        'polygon(1% 2%, 16% 0.5%, 38% 2.2%, 64% 0.4%, 88% 1.8%, 99% 0.6%, 99.4% 26%, 98.6% 54%, 99.5% 80%, 98.6% 99%, 72% 98.2%, 46% 99.4%, 20% 98%, 2% 99.2%, 0.4% 72%, 1.4% 44%, 0.2% 20%)',
+      boxShadow: `0 ${22 * s}px ${44 * s}px rgba(23,47,66,0.2)`,
+    };
+  }
+  if (skin.layout === 'glass') {
+    return {
+      background:
+        'linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.07) 58%, rgba(255,255,255,0.16))',
+      border: `${2 * s}px solid rgba(255,255,255,0.45)`,
+      backdropFilter: `blur(${20 * s}px)`,
+      boxShadow: `inset 0 ${2 * s}px ${18 * s}px rgba(255,255,255,0.28), 0 ${18 * s}px ${44 * s}px rgba(0,0,0,0.32)`,
+    };
+  }
+  if (skin.layout === 'doodle') {
+    return {
+      background: 'transparent',
+      border: `${3.5 * s}px solid ${skin.ink}`,
+      borderRadius: `${20 * s}px ${34 * s}px ${18 * s}px ${30 * s}px`,
+    };
+  }
+  if (skin.layout === 'map') {
+    return {
+      background: skin.surface,
+      border: `${2 * s}px solid ${skin.border}`,
+      borderTop: `${9 * s}px solid ${skin.accent}`,
+      borderRadius: 10 * s,
+      boxShadow: `0 ${12 * s}px ${26 * s}px rgba(27,48,46,0.16)`,
+    };
+  }
+  return {
+    background: skin.surface,
+    border: `${1.5 * s}px solid ${skin.border}`,
+    borderRadius: skin.radius * s,
+    boxShadow: `0 ${14 * s}px ${30 * s}px rgba(19,45,43,0.12)`,
+  };
+};
+
 /** شريط لاصق مائل على الورقة. */
 export const Tape: React.FC<{skin: Skin; s: number; flip?: boolean}> = ({skin, s, flip}) => (
   <div
     style={{
       position: 'absolute',
-      top: -14 * s,
-      [flip ? 'right' : 'left']: 46 * s,
-      width: 150 * s,
-      height: 40 * s,
+      top: -26 * s,
+      [flip ? 'right' : 'left']: 60 * s,
+      width: 300 * s,
+      height: 62 * s,
       background: 'rgba(255,255,255,0.55)',
       border: `${1 * s}px solid rgba(23,47,66,0.10)`,
       transform: `rotate(${flip ? 5 : -6}deg)`,
@@ -207,7 +253,7 @@ export const TopoGrid: React.FC<{skin: Skin; s: number}> = ({skin, s}) => (
     viewBox="0 0 1080 1920"
     width={1080 * s}
     height={1920 * s}
-    style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.5}}
+    style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.9}}
   >
     {[0, 1, 2, 3, 4, 5].map((index) => (
       <ellipse
@@ -218,8 +264,8 @@ export const TopoGrid: React.FC<{skin: Skin; s: number}> = ({skin, s}) => (
         ry={180 + index * 55}
         fill="none"
         stroke={skin.accent}
-        strokeWidth={2.2}
-        opacity={0.28 - index * 0.03}
+        strokeWidth={3.4}
+        opacity={0.5 - index * 0.05}
       />
     ))}
     {[0, 1, 2, 3].map((index) => (
@@ -231,8 +277,8 @@ export const TopoGrid: React.FC<{skin: Skin; s: number}> = ({skin, s}) => (
         fill="none"
         stroke={skin.accent2}
         strokeWidth={2}
-        strokeDasharray="12 14"
-        opacity={0.3}
+        strokeDasharray="18 18"
+        opacity={0.55}
       />
     ))}
   </svg>
