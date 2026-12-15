@@ -197,7 +197,7 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
         ) : (
           <div className="row">
             <Button variant="primary" onClick={() => void start()} disabled={!check?.ok || stage === 'checking'}>
-              {stage === 'done' ? 'اعمل نسخة تانية' : 'إنتاج الفيديو الآن'}
+              {stage === 'done' ? 'اعمل نسخة تانية' : 'تحميل الفيديو MP4'}
             </Button>
             {stage === 'checking' ? <span className="small">بنتأكد إن المتصفح يقدر يرمّز فيديو…</span> : null}
           </div>
@@ -214,7 +214,7 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
             <video src={result.url} controls playsInline style={{width: '100%', borderRadius: 14, background: '#000'}} />
             <div className="row between" style={{flexWrap: 'wrap', gap: 8}}>
               <a className="btn primary" href={result.url} download={downloadName}>
-                نزّل الفيديو ({result.ext} · {formatBytes(result.size)})
+                حمّل الملف ({result.ext} · {formatBytes(result.size)})
               </a>
               <span className="small">
                 اتعمل في {formatDuration(result.ms)} · {frames} إطار

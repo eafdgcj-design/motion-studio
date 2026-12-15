@@ -5,7 +5,7 @@ import {Preview} from './Preview';
 import {Button, Card} from './ui';
 import {IdeaStep} from './steps/IdeaStep';
 import {StyleStep} from './steps/StyleStep';
-import {ScenesStep} from './steps/ScenesStep';
+import {PreviewAndEditStep} from './steps/PreviewAndEditStep';
 import {ExportStep} from './steps/ExportStep';
 
 const STEPS = [{title: 'الفكرة'}, {title: 'الشكل والمقاس'}, {title: 'المشاهد'}, {title: 'التصدير'}];
@@ -62,7 +62,7 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
             <IdeaStep project={project} update={update} apiKey={apiKey} onOpenSettings={onOpenSettings} onNext={next} />
           ) : null}
           {step === 1 ? <StyleStep project={project} update={update} onNext={next} /> : null}
-          {step === 2 ? <ScenesStep project={project} update={update} /> : null}
+          {step === 2 ? <PreviewAndEditStep project={project} update={update} onNext={next} /> : null}
           {step === 3 ? <ExportStep project={project} update={update} /> : null}
 
           <div className="row between" style={{marginTop: 22}}>

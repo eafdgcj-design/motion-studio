@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
 import {MUTQIN_STYLES, scenesFromScript} from '../../../src/schema/project';
+import {fileToDataUrl} from '../../lib/image';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
 import {generateWithGemini, isGeminiConfigured} from '../../lib/geminiClient';
 import {Button, Card, SectionTitle} from '../ui';
@@ -38,6 +39,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   const [source, setSource] = useState<'demo' | 'gemini' | null>(null);
   const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(false);
+  const [images, setImages] = useState<string[]>([]);
 
   const style = MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? MUTQIN_STYLES[0];
 
@@ -53,6 +55,12 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
       if (live.ok) {
         setScripts(live.scripts);
         setSource('gemini');
+        const first = live.scripts[0];
+        if (first) {
+          applyScript(first, 'gemini');
+          return;
+        }
+        setFailure('المولّد رجع من غير سيناريوهات. جرّب تاني.');
         return;
       }
       setScripts([]);
@@ -71,9 +79,36 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
       setScripts(demo.scripts);
       setSource('demo');
       setFailure('');
+      const first = demo.scripts[0];
+      if (first) applyScript(first, 'demo');
     } finally {
       setLoading(false);
     }
+  };
+
+  /** بيوزّع صور المستخدم على مشاهد العرض بالترتيب، والباقي يفضل زي ما هو. */
+  const withImages = (scenes: Scene[]): Scene[] => {
+    if (images.length === 0) return scenes;
+    const slots = scenes.map((scene, index) => ({scene, index})).filter(({scene}) => scene.type === 'feature');
+    const targets = slots.length > 0 ? slots : scenes.map((scene, index) => ({scene, index})).slice(0, 1);
+    let next = [...scenes];
+    targets.forEach((slot, order) => {
+      const image = images[order % images.length];
+      if (image) next[slot.index] = {...next[slot.index], imageUrl: image};
+    });
+    return next;
+  };
+
+  const applyScript = (script: Script, kind: 'demo' | 'gemini'): void => {
+    update((current) => ({
+      ...current,
+      idea,
+      targetSeconds: target,
+      script,
+      scriptSource: kind,
+      scenes: withImages(shapeToTarget(scenesFromScript(script), target)),
+    }));
+    onNext();
   };
 
   const choose = (script: Script): void => {
@@ -149,9 +184,47 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           onChange={(event) => setIdea(event.target.value)}
         />
 
+        <div className="stack" style={{marginTop: 16, gap: 8}}>
+          <strong style={{fontSize: 14}}>صور مشروعك (اختياري)</strong>
+          <span className="small">ارفع لحد ٤ صور أو لقطات شاشة مرة واحدة، وإحنا نوزّعها على مشاهد العرض.</span>
+          <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+            {images.map((image, index) => (
+              <div key={`${image.slice(0, 24)}-${index}`} style={{position: 'relative'}}>
+                <img src={image} alt="" className="scene-thumb" />
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  style={{position: 'absolute', top: -6, left: -6, padding: '2px 6px'}}
+                  onClick={() => setImages((current) => current.filter((_, i) => i !== index))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {images.length < 4 ? (
+              <label className="btn secondary small" style={{cursor: 'pointer', display: 'flex', alignItems: 'center'}}>
+                + أضف صور
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  style={{display: 'none'}}
+                  onChange={(event) => {
+                    const files = Array.from(event.target.files ?? []).slice(0, 4 - images.length);
+                    void Promise.all(files.map((file) => fileToDataUrl(file))).then((urls) =>
+                      setImages((current) => [...current, ...urls].slice(0, 4)),
+                    );
+                    event.target.value = '';
+                  }}
+                />
+              </label>
+            ) : null}
+          </div>
+        </div>
+
         <div className="row" style={{marginTop: 16, gap: 8, flexWrap: 'wrap'}}>
           <Button variant="primary" onClick={() => void run()} disabled={loading || idea.trim().length < 3}>
-            {loading ? 'بيجهّز…' : 'اقترح ٣ سيناريوهات'}
+            {loading ? 'بيجهّز الفيديو…' : 'أنشئ الفيديو بالذكاء الاصطناعي'}
           </Button>
           <span className="small">الشكل: {style.name}</span>
         </div>

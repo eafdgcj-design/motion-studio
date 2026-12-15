@@ -25,7 +25,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
   return (
     <div className="stack">
       <Card>
-        <SectionTitle title="التصدير" subtitle="راجع الملخص، اختار الجودة، واطلب الفيديو." />
+        <SectionTitle title="التصدير" subtitle="اختار الجودة واضغط «تحميل الفيديو MP4» — الباقي بيتعمل لوحده." />
         <div className="status-list">
           <div className="status-row">
             <span className="label">المقاس</span>
