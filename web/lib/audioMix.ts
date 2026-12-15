@@ -76,7 +76,9 @@ export const renderProjectAudio = async (project: Project): Promise<AudioBuffer 
     }
   }
 
-  const skin = skinFor(project.styleId);
+  // الأنماط القديمة (kinetic/modern/cinematic) ملهاش سكين، فبنستخدم سكين حركي
+  // عشان المؤثرات تفضل موجودة بنفس منطق الدخول/الرقم/الزرار.
+  const skin = skinFor(project.styleId) ?? skinFor('typo');
   const cache = new Map<string, AudioBuffer | null>();
   if (skin) {
     let cursor = 0;
