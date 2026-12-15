@@ -130,9 +130,13 @@ export const muxAudioIntoVideo = async (
 
   await output.start();
 
+  const decoderConfig = await videoTrack.getDecoderConfig();
+  const meta = decoderConfig ? ({decoderConfig} as EncodedVideoChunkMetadata) : undefined;
   const sink = new EncodedPacketSink(videoTrack);
+  let first = true;
   for await (const packet of sink.packets()) {
-    await videoSource.add(packet);
+    await videoSource.add(packet, first ? meta : undefined);
+    first = false;
   }
   await videoSource.close();
   await audioSource.add(audio);
