@@ -4,6 +4,7 @@ import type {WebRendererAudioCodec, WebRendererContainer, WebRendererVideoCodec}
 import {StyledVideo} from '../../src/compositions/StyledVideo';
 import type {Project} from '../../src/schema/project';
 import {totalFrames} from '../../src/schema/project';
+import {muxAudioIntoVideo, projectHasAudio, renderProjectAudio} from './audioMix';
 
 /**
  * Rendering inside the browser: @remotion/web-renderer draws every frame of the
@@ -160,7 +161,9 @@ export const renderProjectInBrowser = async (options: {
     ...(format.audioCodec ? {audioCodec: format.audioCodec, audioBitrate: 'high' as const} : {}),
     scale,
     videoBitrate: 'high',
-    muted: !format.audioCodec,
+    // الصوت بيتحط بعد الرندر بمكساج OfflineAudioContext + mediabunny،
+    // فالميكسر الداخلي بتاع المتصفح مش محتاج يشتغل.
+    muted: true,
     logLevel: 'warn',
     onProgress: (progress) => {
       if (!onProgress) return;
@@ -173,7 +176,18 @@ export const renderProjectInBrowser = async (options: {
     signal,
   });
 
-  const blob = await getBlob();
+  let blob = await getBlob();
+  if (projectHasAudio(project) && format.audioCodec) {
+    try {
+      const audio = await renderProjectAudio(project);
+      if (audio) {
+        blob = await muxAudioIntoVideo(blob, audio, format.container === 'mp4' ? 'mp4' : 'webm', fps);
+      }
+    } catch (error) {
+      // لو اللزق فشل، الفيديو بيتسلم صامت بدل ما العملية كلها تفشل.
+      console.warn('AUDIO MUX FAILED', error);
+    }
+  }
   return {blob, format, ms: Math.round(performance.now() - startedAt)};
 };
 
