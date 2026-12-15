@@ -188,7 +188,14 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
   const lines = Math.min(3, Math.max(1, Math.ceil(chars(scene.title) / 9)));
   const layout = skin.layout;
-  const size = fillSize(scene.title, (layout === 'kinetic' ? 250 : 240) * s, 0.92 * 1080 * s, lines);
+  // بينتو: العنوان هو الكارت نفسه، فبيكبر لحد ما ياخده — وباقي الأنماط زي ما هي.
+  const bentoTitle = layout === 'bento' && !landscape;
+  const size = fillSize(
+    scene.title,
+    (bentoTitle ? 380 : layout === 'kinetic' ? 250 : 240) * s,
+    (bentoTitle ? 0.76 : 0.92) * 1080 * s,
+    lines,
+  );
   const barGrow = interpolate(frame, [6, 26], [0, 1], {...CLAMP, easing: OUT});
   const pulse = interpolate(frame, [22, 26, 32], [1, 1.06, 1], CLAMP);
 
@@ -313,37 +320,29 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   if (layout === 'bento') {
     return (
       <div style={{...frameStyle, justifyContent: 'stretch'}}>
-        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gridTemplateRows: '1.6fr 0.4fr', gap: 20 * s, width: '100%', flex: 1}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 18 * s, width: '100%', flex: 1}}>
           <div
             style={{
-              gridColumn: '1 / -1',
               background: skin.surface,
               borderRadius: skin.radius * s,
               border: `${1.5 * s}px solid ${skin.border}`,
-              padding: `${44 * s}px ${34 * s}px`,
+              padding: `${36 * s}px ${30 * s}px`,
               boxShadow: `0 ${14 * s}px ${30 * s}px rgba(19,45,43,0.12)`,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
+              gap: 18 * s,
+              textAlign: 'center',
             }}
           >
             {headline}
-          </div>
-          <div
-            style={{
-              background: skin.surface,
-              borderRadius: skin.radius * s,
-              border: `${1.5 * s}px solid ${skin.border}`,
-              padding: `${26 * s}px ${28 * s}px`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
             {subtitle}
           </div>
           <div
             style={{
+              flex: 1,
+              minHeight: 150 * s,
               background: skin.accent,
               borderRadius: skin.radius * s,
               display: 'flex',
@@ -351,7 +350,7 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
               justifyContent: 'center',
               color: skin.onAccent,
               fontFamily: skin.font,
-              fontSize: 170 * s,
+              fontSize: 260 * s,
               fontWeight: 800,
               opacity: enter,
             }}
