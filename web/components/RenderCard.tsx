@@ -43,7 +43,7 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
   const [check, setCheck] = useState<FormatCheck | null>(null);
   const [progress, setProgress] = useState<RenderProgress | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [result, setResult] = useState<{url: string; size: number; ms: number; ext: string; label: string} | null>(null);
+  const [result, setResult] = useState<{url: string; size: number; ms: number; ext: string; label: string; audioError?: string} | null>(null);
   const [error, setError] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const startedAtRef = useRef(0);
@@ -101,6 +101,7 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
         url,
         size: output.blob.size,
         ms: output.ms,
+        audioError: output.audioError,
         ext: output.format.extension,
         label: output.format.label,
       });
@@ -219,6 +220,11 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
                 اتعمل في {formatDuration(result.ms)} · {frames} إطار
               </span>
             </div>
+            {result.audioError ? (
+              <p className="small" style={{color: '#ffb4a8'}}>
+                الصوت مخرجش مع الملف: {result.audioError}
+              </p>
+            ) : null}
             <p className="small">
               طلع فعلاً <strong>{result.label}</strong> (ملف .{result.ext}) —{' '}
               {result.ext === 'mp4'

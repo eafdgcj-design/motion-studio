@@ -79,6 +79,8 @@ export type RenderResult = {
   blob: Blob;
   format: RenderFormat;
   ms: number;
+  /** سبب فشل خلط الصوت لو حصل — بيظهر في الواجهة بدل ما يختفي. */
+  audioError?: string;
 };
 
 export type CompositionRenderOptions = {
@@ -177,18 +179,21 @@ export const renderProjectInBrowser = async (options: {
   });
 
   let blob = await getBlob();
+  let audioError: string | undefined;
   if (projectHasAudio(project) && format.audioCodec) {
     try {
       const audio = await renderProjectAudio(project);
       if (audio) {
         blob = await muxAudioIntoVideo(blob, audio, format.container === 'mp4' ? 'mp4' : 'webm', fps);
+      } else {
+        audioError = 'المكساج رجع فاضي';
       }
     } catch (error) {
       // لو اللزق فشل، الفيديو بيتسلم صامت بدل ما العملية كلها تفشل.
-      console.warn('AUDIO MUX FAILED', error);
+      audioError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     }
   }
-  return {blob, format, ms: Math.round(performance.now() - startedAt)};
+  return {blob, format, ms: Math.round(performance.now() - startedAt), audioError};
 };
 
 export const formatBytes = (bytes: number): string => {
