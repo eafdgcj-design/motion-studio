@@ -4,11 +4,10 @@ import {MUTQIN_STYLES, STYLE_META, totalSeconds} from '../../src/schema/project'
 import {Preview} from './Preview';
 import {Button, Card} from './ui';
 import {IdeaStep} from './steps/IdeaStep';
-import {StyleStep} from './steps/StyleStep';
 import {PreviewAndEditStep} from './steps/PreviewAndEditStep';
 import {ExportStep} from './steps/ExportStep';
 
-const STEPS = [{title: 'الفكرة'}, {title: 'الشكل والمقاس'}, {title: 'المشاهد'}, {title: 'التصدير'}];
+const STEPS = [{title: 'الفكرة'}, {title: 'المعاينة'}, {title: 'التصدير'}];
 
 type Props = {
   project: Project;
@@ -61,9 +60,8 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
           {step === 0 ? (
             <IdeaStep project={project} update={update} apiKey={apiKey} onOpenSettings={onOpenSettings} onNext={next} />
           ) : null}
-          {step === 1 ? <StyleStep project={project} update={update} onNext={next} /> : null}
-          {step === 2 ? <PreviewAndEditStep project={project} update={update} onNext={next} /> : null}
-          {step === 3 ? <ExportStep project={project} update={update} /> : null}
+          {step === 1 ? <PreviewAndEditStep project={project} update={update} onNext={next} /> : null}
+          {step === 2 ? <ExportStep project={project} update={update} /> : null}
 
           <div className="row between" style={{marginTop: 22}}>
             <Button variant="secondary" onClick={prev} disabled={step === 0}>
