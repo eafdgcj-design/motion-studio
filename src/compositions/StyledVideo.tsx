@@ -9,7 +9,7 @@ import {KineticShowcase} from './showcase/KineticShowcase';
 import {DocumentaryShowcase} from './showcase/DocumentaryShowcase';
 import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
-import {Audio} from 'remotion';
+import {Audio} from '@remotion/media';
 import {SceneAudio} from './scenes/sceneAudio';
 import {SceneView} from './scenes/SceneKit';
 import {skinFor} from './scenes/skins';
