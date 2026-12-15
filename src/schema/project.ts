@@ -58,6 +58,31 @@ export type VoiceSettings = {
   note: string;
 };
 
+/** إعدادات الصوت: مؤثرات، موسيقى خلفية من المكتبة، وتعليق صوتي مرفوع. */
+export type AudioSettings = {
+  /** كتم كل المؤثرات والموسيقى (اختياري). */
+  muted: boolean;
+  /** معرّف ملف الموسيقى في مكتبة IndexedDB. */
+  musicId: string | null;
+  /** مستوى الموسيقى 0..1 — الافتراضي 0.15. */
+  musicVolume: number;
+  /** معرّف ملف التعليق الصوتي في المكتبة. */
+  voiceId: string | null;
+  /** مستوى التعليق 0..1. */
+  voiceVolume: number;
+  /** لو التعليق أطول من الفيديو، الفيديو بيتمدّ عليه. */
+  extendToVoice: boolean;
+};
+
+export const DEFAULT_AUDIO: AudioSettings = {
+  muted: false,
+  musicId: null,
+  musicVolume: 0.15,
+  voiceId: null,
+  voiceVolume: 1,
+  extendToVoice: true,
+};
+
 export type ProjectFormat = {
   width: number;
   height: number;
@@ -78,6 +103,7 @@ export type Project = {
   /** المدة اللي المستخدم اختارها في خطوة الفكرة (١٥/٣٠/٤٥ ثانية). */
   targetSeconds?: number;
   voice: VoiceSettings;
+  audio?: AudioSettings;
   createdAt: string;
   updatedAt: string;
 };
@@ -253,6 +279,7 @@ export const createProject = (overrides: Partial<Project> = {}): Project => {
       provider: 'none',
       note: 'مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي.',
     },
+    audio: {...DEFAULT_AUDIO},
     createdAt: now,
     updatedAt: now,
     ...overrides,

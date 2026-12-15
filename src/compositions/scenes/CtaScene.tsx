@@ -374,6 +374,17 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
         ) : null}
         <div
           style={{
+            padding: `${26 * s}px ${34 * s}px`,
+            borderRadius: 26 * s,
+            border: `${2 * s}px dashed ${skin.accent}55`,
+            background: `${skin.accent}0d`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+        <div
+          style={{
             padding: `${36 * s}px ${82 * s}px`,
             borderRadius: 999,
             background: skin.accent,
@@ -386,6 +397,7 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
           }}
         >
           {label}
+        </div>
         </div>
         {cursor('58%', '60%')}
       </div>

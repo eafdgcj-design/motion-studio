@@ -394,7 +394,12 @@ export const FeatureScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
           </div>
           {sub(42)}
         </div>
-        <div style={{position: 'absolute', bottom: '7%', right: '6%', width: '72%', display: 'flex', flexDirection: 'column', gap: 12 * s}}>{items(40)}</div>
+        <svg width="88%" height={70 * s} viewBox="0 0 400 70" style={{position: 'absolute', bottom: '20%', right: '6%', opacity: 0.45}}>
+          <path d="M 8 40 C 60 12, 96 62, 148 34 S 226 8, 268 36 S 340 62, 392 30" fill="none" stroke={skin.accent2} strokeWidth={3} strokeLinecap="round" />
+          <circle cx={120} cy={30} r={5} fill={skin.accent} opacity={0.6} />
+          <circle cx={300} cy={40} r={4} fill={skin.accent} opacity={0.5} />
+        </svg>
+        <div style={{position: 'absolute', bottom: '7%', right: '6%', width: '72%', display: 'flex', flexDirection: 'column', gap: 16 * s}}>{items(42)}</div>
       </div>
     );
   }

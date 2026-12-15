@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Player} from '@remotion/player';
 import {StyledVideo} from '../../src/compositions/StyledVideo';
 import type {Project} from '../../src/schema/project';
@@ -23,14 +23,24 @@ export const Preview: React.FC<Props> = ({
   style,
 }) => {
   const landscape = project.format.width > project.format.height;
+  const [muted, setMuted] = useState(false);
   return (
     <div
       className={`phone-frame ${landscape ? 'landscape' : ''} ${className}`}
       style={{aspectRatio: `${project.format.width} / ${project.format.height}`, ...style}}
     >
+      <button
+        type="button"
+        className="preview-mute"
+        onClick={() => setMuted((value) => !value)}
+        aria-label={muted ? 'شغّل الصوت' : 'اكتم الصوت'}
+        title={muted ? 'شغّل الصوت' : 'اكتم الصوت'}
+      >
+        {muted ? '🔇' : '🔊'}
+      </button>
       <Player
         component={StyledVideo}
-        inputProps={{project}}
+        inputProps={{project, muted}}
         durationInFrames={totalFrames(project)}
         compositionWidth={project.format.width}
         compositionHeight={project.format.height}

@@ -9,7 +9,7 @@ import {KineticShowcase} from './showcase/KineticShowcase';
 import {DocumentaryShowcase} from './showcase/DocumentaryShowcase';
 import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
-import {StyleAudio} from './showcase/styleAudio';
+import {SceneAudio} from './scenes/sceneAudio';
 import {SceneView} from './scenes/SceneKit';
 import {skinFor} from './scenes/skins';
 
@@ -36,7 +36,7 @@ export const STYLED_STYLE_IDS = Object.keys(STYLED) as StyleId[];
 
 export const isStyledStyle = (styleId: StyleId): boolean => Boolean(STYLED[styleId]);
 
-export const StyledVideo: React.FC<{project: Project}> = ({project}) => {
+export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({project, muted}) => {
   const Component = STYLED[project.styleId];
   const skin = skinFor(project.styleId);
   if (!Component || !skin) return <ProjectVideo project={project} />;
@@ -49,12 +49,7 @@ export const StyledVideo: React.FC<{project: Project}> = ({project}) => {
       <Sequence key={scene.id} from={cursor} durationInFrames={frames} name={scene.title || scene.type}>
         {/* تصميم حسب نوع المشهد، جوّه جلد النمط المختار (نفس ألوانه وخطوطه). */}
         <SceneView scene={scene} skin={skin} />
-        <StyleAudio
-          styleId={project.styleId}
-          timeScale={sceneSeconds(scene) / 18}
-          fps={fps}
-          durationInFrames={frames}
-        />
+        <SceneAudio scene={scene} skin={skin} fps={fps} durationInFrames={frames} muted={muted ?? project.audio?.muted} />
       </Sequence>
     );
     cursor += frames;
