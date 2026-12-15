@@ -3,6 +3,8 @@ import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConf
 import type {Scene, SceneType} from '../../schema/project';
 import type {Skin} from './skins';
 import {DoodleMark, GlowOrb, KineticLines, MapPin, PulseRing, Tape, TopoGrid, surfaceStyle} from './styleChrome';
+import {FeatureScene} from './FeatureScene';
+import {CtaScene} from './CtaScene';
 
 /**
  * محرك المشاهد المتنوعة: كل نوع مشهد ليه تصميم وحركة مختلفة، جوّه جلد النمط
@@ -426,95 +428,6 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
         {headline}
         <div style={{height: 6 * s, width: `${barGrow * 58}%`, background: skin.accent2, borderRadius: 999}} />
         {subtitle}
-      </div>
-    </div>
-  );
-};
-
-const FeatureScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
-  const {width, height} = useVideoConfig();
-  const vertical = height > width;
-  const slide = spring({frame, fps, config: {damping: 20, mass: 0.8}});
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'flex',
-        flexDirection: vertical ? 'column' : 'row-reverse',
-        alignItems: 'stretch',
-        gap: 34 * s,
-        padding: '6%',
-        direction: 'rtl',
-      }}
-    >
-      <div
-        style={{
-          flex: vertical ? '0 0 54%' : '0 0 50%',
-          borderRadius: skin.radius * s,
-          overflow: 'hidden',
-          ...surfaceStyle(skin, s),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transform: `translateY(${(1 - slide) * 30 * s}px)`,
-          opacity: slide,
-        }}
-      >
-        {scene.imageUrl ? (
-          <img src={scene.imageUrl} alt="" style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-        ) : (
-          <div style={{position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-            <div
-              style={{
-                position: 'absolute',
-                width: (vertical ? 640 : 400) * s,
-                height: (vertical ? 640 : 400) * s,
-                borderRadius: 999,
-                background: `${skin.accent}14`,
-                border: `${2 * s}px solid ${skin.accent}22`,
-              }}
-            />
-            <SceneIcon type="feature" color={skin.muted} accent={skin.accent} size={(vertical ? 560 : 360) * s} />
-          </div>
-        )}
-      </div>
-      <div style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 22 * s, minWidth: 0}}>
-        <div
-          style={{
-            fontFamily: skin.font,
-            fontSize: fillSize(scene.title, 150 * s, 0.88 * 1080 * s, 3),
-            fontWeight: 700,
-            lineHeight: 1.14,
-            color: skin.ink,
-          }}
-        >
-          {scene.title}
-        </div>
-        <div style={{height: 7 * s, width: 150 * s, background: skin.accent, borderRadius: 999}} />
-        {scene.subtitle ? (
-          <div style={{fontFamily: skin.font, fontSize: 46 * s, fontWeight: 500, color: skin.muted, lineHeight: 1.5}}>
-            {scene.subtitle}
-          </div>
-        ) : null}
-        {scene.items.slice(0, 3).map((item, index) => (
-          <div
-            key={`${item}-${index}`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16 * s,
-              fontFamily: skin.font,
-              fontSize: 42 * s,
-              fontWeight: 600,
-              color: skin.ink,
-              opacity: interpolate(frame, [10 + index * 6, 24 + index * 6], [0, 1], CLAMP),
-            }}
-          >
-            <span style={{width: 14 * s, height: 14 * s, borderRadius: 999, background: skin.accent, flexShrink: 0}} />
-            {item}
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -1002,102 +915,6 @@ const StatScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
             {scene.subtitle}
           </div>
         ) : null}
-      </div>
-    </div>
-  );
-};
-
-const CtaScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
-  const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
-  const cursorIn = interpolate(frame, [12, 26], [0, 1], {...CLAMP, easing: OUT});
-  const press = interpolate(frame, [26, 30, 36], [0, 1, 0], CLAMP);
-  const ripple = interpolate(frame, [30, 48], [0, 1], CLAMP);
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'flex',
-        alignItems: 'stretch',
-        justifyContent: 'center',
-        padding: '6%',
-        direction: 'rtl',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          padding: `${58 * s}px ${52 * s}px`,
-          borderRadius: skin.radius * s,
-          ...surfaceStyle(skin, s),
-          border: `${2 * s}px solid ${skin.border}`,
-          boxShadow: `0 ${26 * s}px ${60 * s}px rgba(0,0,0,0.16)`,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 24 * s,
-          opacity: enter,
-          transform: `translateY(${(1 - enter) * 30 * s}px)`,
-        }}
-      >
-        <SceneIcon type="cta" color={skin.muted} accent={skin.accent} size={96 * s} />
-        <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 * s, flex: 1, justifyContent: 'center'}}>
-          <div style={{fontFamily: skin.font, fontSize: fillSize(scene.title, 220 * s, 0.82 * 1080 * s, 3), fontWeight: 700, color: skin.ink, textAlign: 'center', lineHeight: 1.14}}>
-            {scene.title}
-          </div>
-          {scene.subtitle ? (
-            <div style={{fontFamily: skin.font, fontSize: 48 * s, color: skin.muted, textAlign: 'center', lineHeight: 1.45}}>{scene.subtitle}</div>
-          ) : null}
-        </div>
-        <div style={{position: 'relative', marginBottom: 14 * s}}>
-          <div
-            style={{
-              padding: `${30 * s}px ${64 * s}px`,
-              borderRadius: 999,
-              background: skin.accent,
-              color: skin.onAccent,
-              fontFamily: skin.font,
-              fontSize: 50 * s,
-              fontWeight: 700,
-              transform: `scale(${1 - 0.05 * press})`,
-              boxShadow: `0 ${16 * s}px ${34 * s}px ${skin.accent}55`,
-            }}
-          >
-            {scene.items[0] || 'ابدأ دلوقتي'}
-          </div>
-          <div
-            style={{
-              position: 'absolute',
-              left: '52%',
-              top: '58%',
-              width: 50 * s,
-              height: 64 * s,
-              opacity: cursorIn,
-              transform: `translate(${(1 - cursorIn) * 40 * s}px, ${(1 - cursorIn) * 30 * s}px) scale(${1 - 0.1 * press})`,
-            }}
-          >
-            <svg width={50 * s} height={64 * s} viewBox="0 0 23 29">
-              <path d="M2 2 L2 22.5 L7.6 17.4 L11.2 25.6 L15.4 23.7 L11.8 15.6 L19.4 15.2 Z" fill={skin.surface} stroke={skin.ink} strokeWidth="1.6" strokeLinejoin="round" />
-            </svg>
-          </div>
-          {ripple > 0 && ripple < 1 ? (
-            <div
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                width: (90 + ripple * 240) * s,
-                height: (90 + ripple * 240) * s,
-                marginLeft: -(45 + ripple * 120) * s,
-                marginTop: -(45 + ripple * 120) * s,
-                borderRadius: 999,
-                border: `${3 * s}px solid ${skin.accent}`,
-                opacity: 0.55 * (1 - ripple),
-              }}
-            />
-          ) : null}
-        </div>
       </div>
     </div>
   );
