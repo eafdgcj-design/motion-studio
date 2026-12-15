@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
-import {MUTQIN_STYLES, scenesFromScript} from '../../../src/schema/project';
+import {MUTQIN_STYLES, STYLE_META, scenesFromScript} from '../../../src/schema/project';
 import {fileToDataUrl} from '../../lib/image';
 import {previewStyle} from '../../lib/stylePreview';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
@@ -42,7 +42,8 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState<string[]>([]);
 
-  const style = MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? MUTQIN_STYLES[0];
+  // الاسم المعروض لازم يطابق النمط اللي فعلاً بيتبعت للمولّد، مش أول نمط في القايمة.
+  const style = MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
 
   const run = async (): Promise<void> => {
     setLoading(true);
@@ -181,7 +182,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           className="textarea"
           style={{marginTop: 14}}
           value={idea}
-          placeholder={`مثال: إعلان لسكن طلابي في دمنهور قريب من الجامعة — بستايل «${style.name}»`}
+          placeholder={`مثال: إعلان لسكن طلابي في دمنهور قريب من الجامعة — بستايل «${style?.name ?? project.styleId}»`}
           onChange={(event) => setIdea(event.target.value)}
         />
 
@@ -227,7 +228,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           <Button variant="primary" onClick={() => void run()} disabled={loading || idea.trim().length < 3}>
             {loading ? 'بيجهّز الفيديو…' : 'أنشئ الفيديو بالذكاء الاصطناعي'}
           </Button>
-          <span className="small">الشكل: {style.name}</span>
+          <span className="small">الشكل: {style?.name ?? project.styleId}</span>
         </div>
 
         {failure ? (
