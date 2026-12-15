@@ -125,7 +125,8 @@ const buildPrompt = (styleId: string, aspectBrief: string, sceneCount: number, d
     const num = r.needsNumber ? 'bigNumber رقم قصير من الفكرة' : 'bigNumber فاضي ""';
     return `${i + 1}. type="${r.type}" (${r.role}): ${r.guidance}. title ${r.titleMax} حرف كحد أقصى، subtitle ${r.subtitleMax} حرف كحد أقصى، ${items}، ${num}.`;
   });
-  return `انت كاتب سيناريوهات موشن جرافيك قصيرة بالعربي المصري.
+  const spokenChars = Math.round((durationSeconds / sceneCount) * 13);
+  return `انت كاتب سيناريوهات ومخرج موشن جرافيك قصيرة بالعربي المصري.
 المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية) بالترتيب والأدوار دي، متغيّرش الترتيب ولا الأنواع:
 النمط البصري: ${structure.brief}
 شكل الكادر: ${aspectBrief}
@@ -134,7 +135,22 @@ ${lines.join('\n')}
 - ممنوع الكليشيه خالص، وأي جملة عامة تنفع لأي منتج: "الحل اللي بتدور عليه"، وأي عنوان يبدأ بـ"الحل"، "ابدأ دلوقتي" في أكتر من سيناريو واحد، "أسرع من الطريقة التقليدية"، "سعر يناسب ميزانيتك"، "مش بس ... ده كمان". كل جملة لازم تكون فيها حاجة من الفكرة نفسها: اسم مكان، رقم، خدمة، أو مشكلة حقيقية.
 - ممنوع اختراع أرقام أو أسعار أو وعود مش موجودة في الفكرة.
 - كل سيناريو مختلف عن التانيين في الزاوية والكلمات، مش نفس المشاهد بترتيب مختلف.
-رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}]}]}
+
+وكمان كل سيناريو فيه "storyboard": إخراجك البصري لنفس الحكاية، ${sceneCount} بيت بالظبط (نفس عدد المشاهد). هنا انت المخرج: اختار فيجوال كل بيت حسب معنى محتواه، مش بنمط ثابت بيتكرر:
+- hero-word: خطاف أو جملة بطل واحدة تملأ الكادر (غالبًا أول بيت).
+- stat-counter: رقم واحد مهم من الفكرة بيعدّ على الشاشة، وحطه في bigValue.
+- chart-bars: مقارنة أرقام/فئات من الفكرة في أعمدة، items فيها label الفئة وvalue الرقم.
+- checklist: خطوات أو مزايا متسلسلة، items من ٢ لـ٤.
+- comparison: قبل/بعد أو اختيارين، items عنصرين بس (label الحالة وvalue نتيجتها).
+- map-route: مكان أو مسافة أو مشوار، items فيها label المكان وvalue المسافة/الوقت من الفكرة.
+- card-stack: خيارات أو باقات أو أسعار، items فيها label الخيار وvalue السعر/القيمة.
+- quote: شهادة أو جملة على لسان عميل/شخص من الفكرة.
+- cta: آخر بيت دايمًا، دعوة واحدة واضحة ووسيلة التواصل في subline لو موجودة في الفكرة.
+كل بيت فيه: purpose وظيفته في الحكاية بكلمتين، spoken سطر التعليق الصوتي بالمصري زي ما هيتقال بالظبط (جملة طبيعية كاملة حوالي ${spokenChars} حرف، مش تكرار لعنوان الشاشة)، headline عنوان الشاشة القصير (٤٢ حرف كحد أقصى)، subline سطر توضيحي (٦٠ حرف كحد أقصى)، visual، items لحد ٤ عناصر (label ٣٤ حرف، value ١٦، note ٤٠؛ وvalue/note فاضيين "" لو مش لازمين)، bigValue الرقم الكبير في stat-counter وchart-bars وفاضي "" في غيرهم، emphasis كلمة واحدة من headline تتأكد بصريًا، motion وtransition وsfx يناسبوا الفيجوال والمحتوى، وweight من 0.5 لـ2 حسب أهمية البيت ووقته.
+- نوّع الفيجوالز بين البيتز، وبين السيناريوهات التلاتة: كل سيناريو تسلسل فيجوالز مختلف عن التانيين، ومتكررش نفس الفيجوال في بيتين ورا بعض إلا لو المحتوى بيفرضه.
+- ممنوع اختراع أرقام أو أسعار أو مسافات مش في الفكرة، في bigValue وitems كمان؛ لو مفيش رقم حقيقي في الفكرة متستخدمش stat-counter ولا chart-bars.
+"visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: fade, wipe, push, zoom, none. "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, none.
+رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","spoken":"...","headline":"...","subline":"...","visual":"hero-word","items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
 "kind" واحد من: commercial, story, creative.`;
 };
 
@@ -147,19 +163,146 @@ const clampText = (value: unknown, max: number): string => {
   return (space > max * 0.55 ? cut.slice(0, space) : cut).trim();
 };
 
+// مراية src/schema/storyboard.ts على السيرفر (نفس الـenums والحدود
+// واشتقاق المدد) — الدالة متقدرش تستورد من src، فلو عدّلت هناك عدّل هنا.
+const VISUAL_TYPES = ['hero-word', 'stat-counter', 'checklist', 'comparison', 'map-route', 'card-stack', 'chart-bars', 'quote', 'cta'];
+const MOTION_KINDS = ['rise', 'pop', 'slide', 'draw', 'count', 'flip', 'zoom', 'stagger'];
+const TRANSITIONS = ['fade', 'wipe', 'push', 'zoom', 'none'];
+const SFX_CUES = ['whoosh', 'pop', 'riser', 'impact', 'shimmer', 'chime', 'pencil', 'tick', 'pin', 'click', 'tone', 'thud', 'rustle', 'tear', 'none'];
+const DEFAULT_MOTION: Record<string, string> = {
+  'hero-word': 'rise', 'stat-counter': 'count', checklist: 'stagger', comparison: 'slide',
+  'map-route': 'draw', 'card-stack': 'flip', 'chart-bars': 'rise', quote: 'rise', cta: 'pop',
+};
+const DEFAULT_SFX: Record<string, string> = {
+  'hero-word': 'whoosh', 'stat-counter': 'tick', checklist: 'tick', comparison: 'whoosh',
+  'map-route': 'pin', 'card-stack': 'pop', 'chart-bars': 'tick', quote: 'shimmer', cta: 'chime',
+};
+
+const oneOf = (value: unknown, allowed: string[]): string | null =>
+  typeof value === 'string' && allowed.includes(value) ? value : null;
+
+type FittedBeat = Record<string, unknown> & {visual: string; spoken: string; weight: number; seconds: number};
+
+/** تظبيط ستوري بورد الموديل: enums وحدود نص وآخر بيت cta ومدد من طول الكلام. */
+const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: number): unknown => {
+  const board = (raw ?? {}) as {title?: unknown; logline?: unknown; beats?: unknown};
+  const source = (Array.isArray(board.beats) ? board.beats : [])
+    .filter((beat): beat is Record<string, unknown> => typeof beat === 'object' && beat !== null && !Array.isArray(beat));
+  if (source.length === 0) return undefined;
+  const picked = source.length <= 8 ? source : [...source.slice(0, 7), source[source.length - 1]];
+
+  const beats: FittedBeat[] = [];
+  picked.forEach((entry, index) => {
+    const isFirst = index === 0;
+    const isLast = index === picked.length - 1;
+    let headline = clampText(entry.headline ?? entry.title, 42);
+    const subline = clampText(entry.subline ?? entry.subtitle, 60);
+    let spoken = clampText(entry.spoken, 240);
+    const items = (Array.isArray(entry.items) ? entry.items : [])
+      .map((item) => {
+        const record = (typeof item === 'object' && item !== null ? item : {label: item}) as Record<string, unknown>;
+        const label = clampText(record.label, 34);
+        if (!label) return null;
+        const fitted: {label: string; value?: string; note?: string} = {label};
+        const value = clampText(record.value, 16);
+        if (value) fitted.value = value;
+        const note = clampText(record.note, 40);
+        if (note) fitted.note = note;
+        return fitted;
+      })
+      .filter(Boolean)
+      .slice(0, 4) as Array<{label: string; value?: string; note?: string}>;
+    const bigValue = clampText(entry.bigValue ?? entry.bigNumber, 16);
+    if (!headline && !spoken) return;
+    if (!headline) headline = clampText(spoken.split(/[.!؟،]/)[0], 42) || clampText(spoken, 42);
+    if (!spoken) {
+      spoken = clampText([headline, subline, ...items.map((item) => item.label)].filter(Boolean).join('، '), 240);
+    }
+    let visual = oneOf(entry.visual, VISUAL_TYPES);
+    if (!visual) {
+      visual = isLast ? 'cta' : isFirst ? 'hero-word' : bigValue ? 'stat-counter' : items.length > 0 ? 'checklist' : 'hero-word';
+    }
+    if (isLast) visual = 'cta';
+    const weightRaw = typeof entry.weight === 'number' ? entry.weight : Number(entry.weight);
+    beats.push({
+      id: `beat-${beats.length + 1}`,
+      purpose: clampText(entry.purpose, 40),
+      spoken,
+      headline,
+      subline,
+      visual,
+      items,
+      bigValue,
+      emphasis: clampText(entry.emphasis, 34),
+      motion: oneOf(entry.motion, MOTION_KINDS) ?? DEFAULT_MOTION[visual],
+      transition: oneOf(entry.transition, TRANSITIONS) ?? (isFirst ? 'none' : 'fade'),
+      sfx: oneOf(entry.sfx, SFX_CUES) ?? DEFAULT_SFX[visual],
+      weight: Number.isFinite(weightRaw) ? Math.min(2, Math.max(0.5, weightRaw)) : 1,
+      seconds: 0,
+    });
+  });
+  if (beats.length === 0) return undefined;
+  beats[beats.length - 1].visual = 'cta';
+
+  // مدد من طول الـspoken (~13 حرف/ثانية) موزعة على المدة المستهدفة
+  // بنسب الوزن، بحد أدنى 2.2ث للبيت و3ث للدعوة طول ما الهدف يسمح.
+  const floors = beats.map((beat) => (beat.visual === 'cta' ? 3 : 2.2));
+  const shares = beats.map((beat, i) => Math.max(floors[i], [...beat.spoken].length / 13) * beat.weight);
+  const floorTotal = floors.reduce((sum, floor) => sum + floor, 0);
+  let seconds: number[];
+  if (targetSeconds < floorTotal) {
+    const total = shares.reduce((sum, share) => sum + share, 0) || 1;
+    seconds = shares.map((share) => (targetSeconds * share) / total);
+  } else {
+    seconds = new Array<number>(beats.length).fill(0);
+    let remaining = targetSeconds;
+    let open = beats.map((_, i) => i);
+    while (open.length > 0) {
+      const total = open.reduce((sum, i) => sum + shares[i], 0) || 1;
+      const below = open.filter((i) => (remaining * shares[i]) / total < floors[i]);
+      if (below.length === 0) {
+        for (const i of open) seconds[i] = (remaining * shares[i]) / total;
+        break;
+      }
+      for (const i of below) {
+        seconds[i] = floors[i];
+        remaining -= floors[i];
+      }
+      open = open.filter((i) => !below.includes(i));
+    }
+  }
+  let assigned = 0;
+  beats.forEach((beat, i) => {
+    const value = i === beats.length - 1 ? targetSeconds - assigned : Math.round(seconds[i] * 100) / 100;
+    beat.seconds = Math.max(0.1, Math.round(value * 100) / 100);
+    assigned += beat.seconds;
+  });
+
+  return {
+    title: clampText(board.title, 48) || clampText(fallbackTitle, 48) || (beats[0].headline as string),
+    logline: clampText(board.logline, 90),
+    beats,
+  };
+};
+
 /** تظبيط رد الموديل على بنية النمط قبل ما يرجع للعميل: عدد/ترتيب/حدود. */
-const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number): unknown[] => {
+const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number, durationSeconds: number): unknown[] => {
   const roles = rolesFor(styleId, sceneCount);
   return scripts.map((raw) => {
-    const entry = (raw ?? {}) as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown};
+    const entry = (raw ?? {}) as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown; storyboard?: unknown};
     const beats = Array.isArray(entry.beats) ? entry.beats : [];
     const picked = beats.length <= sceneCount
       ? beats
       : [beats[0], ...beats.slice(1, -1).slice(0, sceneCount - 2), beats[beats.length - 1]];
+    const title = clampText(entry.title, 48) || 'سيناريو';
+    // الستوري بورد اختياري: لو الموديل مرجّعوش أو رجّعه بايظ بنحذفه
+    // والسكربت القديم بيكمل زي ما كان (توافق خلفي).
+    const storyboard = fitStoryboard(entry.storyboard, title, durationSeconds);
     return {
       kind: ['commercial', 'story', 'creative'].includes(entry.kind as string) ? entry.kind : 'commercial',
-      title: clampText(entry.title, 48) || 'سيناريو',
+      title,
       logline: clampText(entry.logline, 90),
+      ...(storyboard ? {storyboard} : {}),
       beats: roles.map((r, i) => {
         const beat = (picked[i] ?? {}) as {title?: unknown; subtitle?: unknown; items?: unknown; bigNumber?: unknown};
         const items = (Array.isArray(beat.items) ? beat.items : [])
@@ -223,7 +366,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
             generationConfig: {
               temperature: 0.75,
               responseMimeType: 'application/json',
-              maxOutputTokens: 4096,
+              // الستوري بورد ضاعف حجم الرد تقريبًا (٣ سيناريوهات × بيتز كاملة).
+              maxOutputTokens: 8192,
               responseSchema: {
                 type: 'OBJECT',
                 properties: {
@@ -249,8 +393,51 @@ Deno.serve(async (req: Request): Promise<Response> => {
                             required: ['type', 'title', 'subtitle', 'items', 'bigNumber'],
                           },
                         },
+                        storyboard: {
+                          type: 'OBJECT',
+                          properties: {
+                            title: {type: 'STRING'},
+                            logline: {type: 'STRING'},
+                            beats: {
+                              type: 'ARRAY',
+                              items: {
+                                type: 'OBJECT',
+                                properties: {
+                                  purpose: {type: 'STRING'},
+                                  spoken: {type: 'STRING'},
+                                  headline: {type: 'STRING'},
+                                  subline: {type: 'STRING'},
+                                  visual: {type: 'STRING', enum: VISUAL_TYPES},
+                                  items: {
+                                    type: 'ARRAY',
+                                    items: {
+                                      type: 'OBJECT',
+                                      properties: {
+                                        label: {type: 'STRING'},
+                                        value: {type: 'STRING'},
+                                        note: {type: 'STRING'},
+                                      },
+                                      required: ['label', 'value', 'note'],
+                                    },
+                                  },
+                                  bigValue: {type: 'STRING'},
+                                  emphasis: {type: 'STRING'},
+                                  motion: {type: 'STRING', enum: MOTION_KINDS},
+                                  transition: {type: 'STRING', enum: TRANSITIONS},
+                                  sfx: {type: 'STRING', enum: SFX_CUES},
+                                  weight: {type: 'NUMBER'},
+                                },
+                                required: [
+                                  'purpose', 'spoken', 'headline', 'subline', 'visual', 'items',
+                                  'bigValue', 'emphasis', 'motion', 'transition', 'sfx', 'weight',
+                                ],
+                              },
+                            },
+                          },
+                          required: ['title', 'logline', 'beats'],
+                        },
                       },
-                      required: ['kind', 'title', 'logline', 'beats'],
+                      required: ['kind', 'title', 'logline', 'beats', 'storyboard'],
                     },
                   },
                 },
@@ -304,5 +491,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const scripts = Array.isArray(parsed.scripts) ? parsed.scripts : null;
   if (!scripts || scripts.length === 0) return fail('bad_model_output', 'رد الموديل مفيهوش سيناريوهات.', 502);
 
-  return json({scripts: fitScripts(scripts, styleId, sceneCount), model: usedModel});
+  return json({scripts: fitScripts(scripts, styleId, sceneCount, durationSeconds), model: usedModel});
 });

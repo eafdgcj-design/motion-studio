@@ -2,6 +2,8 @@
 //
 // المتصفح يبعت سطر لكل مشهد، والدالة تولّد كل سطر لوحده بنفس الصوت
 // وترجّع WAV (base64) لكل سطر، والعميل يركّبهم على توقيتات المشاهد.
+// اختياري: speed (0.8..1.3) بيوجّه سرعة الإلقاء، وsingleTake بيولّد
+// كل السطور في طلب واحد متواصل ويرجّع كليب واحد index 0.
 // المفتاح GEMINI_API_KEY عايش في أسرار الدالة بس — نفس مفتاح motion-generate.
 //
 // Deploy:  supabase functions deploy motion-voice --project-ref <ref>
@@ -49,14 +51,49 @@ const limited = (ip: string): boolean => {
   return false;
 };
 
+const clampSpeed = (value: unknown): number => {
+  const speed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(speed) ? Math.min(1.3, Math.max(0.8, speed)) : 1;
+};
+
+/** توجيه السرعة: عند 1 مفيش سطر زيادة، فالسلوك الافتراضي زي ما كان. */
+const paceLine = (speed: number): string | null => {
+  if (speed > 1.02) {
+    return `السرعة: أسرع من الإلقاء الطبيعي بحوالي ${Math.round((speed - 1) * 100)}٪ — إيقاع خفيف ومتحمس، بس كل كلمة واضحة ومفيش حروف بتتاكل.`;
+  }
+  if (speed < 0.98) {
+    return `السرعة: أهدى من الإلقاء الطبيعي بحوالي ${Math.round((1 - speed) * 100)}٪ — على مهلك وبثقة، من غير ما الإيقاع يموت.`;
+  }
+  return null;
+};
+
 /** توجيه الأداء: مصري خفيف، حماسي، إعلاني — من غير ما يقرأ التعليمات نفسها. */
-const styledPrompt = (line: string): string =>
+const styledPrompt = (line: string, speed = 1): string =>
   [
     'اقرأ النص اللي بين العلامتين بلهجة مصرية خفيفة وطبيعية، زي معلّق إعلانات سوشيال ميديا:',
     'حماسي وواضح، إيقاع سريع من غير استعجال، ووقفات قصيرة عند علامات الترقيم.',
+    paceLine(speed),
     'متقراش التعليمات دي، اقرأ النص بس.',
     `النص: «${line}»`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+/**
+ * قراءة واحدة متواصلة: كل السطور في طلب TTS واحد، فالوقفات بين الجمل
+ * طبيعية من نفس النفس بدل سكوت الكليبات المنفصلة. سطر لكل جملة في
+ * النص، والوقفة القصيرة عند كل سطر جديد.
+ */
+const singleTakePrompt = (lines: string[], speed = 1): string =>
+  [
+    'اقرأ النص اللي بين العلامتين بلهجة مصرية خفيفة وطبيعية، زي معلّق إعلانات سوشيال ميديا، قراءة واحدة متواصلة من أوله لآخره:',
+    'حماسي وواضح، إيقاع سريع من غير استعجال. وقفة قصيرة وطبيعية عند نهاية كل سطر، وكمل على طول من غير سكوت طويل ومن غير ما تبدأ من الأول.',
+    paceLine(speed),
+    'متقراش التعليمات دي، ومتقراش أرقام أو عناوين، اقرأ النص بس.',
+    `النص: «${lines.join('\n')}»`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
 const base64ToBytes = (base64: string): Uint8Array => {
   const binary = atob(base64);
@@ -102,8 +139,8 @@ const pcmToWav = (pcm: Uint8Array, sampleRate: number): Uint8Array => {
 
 type Clip = {index: number; wavBase64: string; seconds: number; sampleRate: number};
 
-const synthesizeLine = async (
-  line: string,
+const synthesize = async (
+  prompt: string,
   voice: string,
   index: number,
 ): Promise<{clip?: Clip; model?: string; status?: number}> => {
@@ -115,7 +152,7 @@ const synthesizeLine = async (
         method: 'POST',
         headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY ?? ''},
         body: JSON.stringify({
-          contents: [{role: 'user', parts: [{text: styledPrompt(line)}]}],
+          contents: [{role: 'user', parts: [{text: prompt}]}],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -162,7 +199,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return fail('rate_limited', 'طلبات كتير في وقت قصير. استنى شوية وجرب تاني.', 429);
 
-  let payload: {lines?: unknown; voice?: unknown};
+  let payload: {lines?: unknown; voice?: unknown; speed?: unknown; singleTake?: unknown};
   try {
     payload = await req.json();
   } catch {
@@ -177,6 +214,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (lines.length === 0) return fail('invalid_request', 'مفيش سطور تعليق صوتي.', 400);
 
   const voice = typeof payload.voice === 'string' && VOICES.includes(payload.voice) ? payload.voice : 'Kore';
+  const speed = clampSpeed(payload.speed);
+  const singleTake = payload.singleTake === true;
 
   if (!API_KEY) {
     return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
@@ -184,8 +223,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const clips: Clip[] = [];
   let usedModel = MODEL_CHAIN[0];
-  for (let i = 0; i < lines.length; i += 1) {
-    const result = await synthesizeLine(lines[i], voice, i);
+  // singleTake: طلب واحد بكل السطور وكليب واحد index 0، وغير كده
+  // كليب لكل سطر زي ما كان.
+  const prompts = singleTake
+    ? [singleTakePrompt(lines, speed)]
+    : lines.map((line) => styledPrompt(line, speed));
+  for (let i = 0; i < prompts.length; i += 1) {
+    const result = await synthesize(prompts[i], voice, i);
     if (!result.clip) {
       const status = result.status ?? 0;
       if (status === 429) return fail('upstream_quota', 'حصة Gemini خلصت مؤقتًا. جرب بعد شوية.', 429);
@@ -198,5 +242,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
     clips.push(result.clip);
   }
 
-  return json({clips, voice, model: usedModel});
+  return json({clips, voice, model: usedModel, speed, singleTake});
 });
