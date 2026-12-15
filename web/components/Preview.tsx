@@ -52,7 +52,7 @@ export const Preview: React.FC<Props> = ({
         clickToPlay={controls}
         doubleClickToFullscreen={controls}
         acknowledgeRemotionLicense
-        numberOfSharedAudioTags={10}
+        numberOfSharedAudioTags={16}
         initialFrame={initialFrame}
       />
     </div>

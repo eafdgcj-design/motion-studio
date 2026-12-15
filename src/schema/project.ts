@@ -52,21 +52,31 @@ export type Script = {
 };
 
 export type VoiceSettings = {
-  /** No voice engine is connected yet, so a rendered video is silent. */
   enabled: boolean;
-  provider: 'none';
+  /** gemini = تعليق مولّد بلهجة مصرية، upload = ملف المستخدم، none = بدون. */
+  provider: 'none' | 'gemini' | 'upload';
   note: string;
 };
 
-/** إعدادات الصوت: مؤثرات، موسيقى خلفية من المكتبة، وتعليق صوتي مرفوع. */
+/** إعدادات الصوت: مؤثرات لكل قالب + موسيقى جاهزة/مرفوعة + تعليق صوتي مصري. */
 export type AudioSettings = {
   /** كتم كل المؤثرات والموسيقى (اختياري). */
   muted: boolean;
-  /** معرّف ملف الموسيقى في مكتبة IndexedDB. */
+  /** مستوى مؤثرات الحركة 0..1. */
+  sfxVolume: number;
+  /** تراك من مكتبة الموسيقى الجاهزة (audioCatalog) — بيتلوب على مدة الفيديو. */
+  musicTrackId: string | null;
+  /** معرّف ملف موسيقى مرفوع في مكتبة IndexedDB (بيتقدّم على الجاهز). */
   musicId: string | null;
-  /** مستوى الموسيقى 0..1 — الافتراضي 0.15. */
+  /** مستوى الموسيقى 0..1. */
   musicVolume: number;
-  /** معرّف ملف التعليق الصوتي في المكتبة. */
+  /** توطية الموسيقى تلقائيًا أثناء التعليق الصوتي. */
+  ducking: boolean;
+  /** توليد تعليق صوتي بلهجة مصرية من نص المشاهد. */
+  voiceEnabled: boolean;
+  /** صوت التعليق المختار (Gemini TTS). */
+  voiceName: string;
+  /** معرّف ملف التعليق الصوتي في المكتبة (مولّد أو مرفوع). */
   voiceId: string | null;
   /** مستوى التعليق 0..1. */
   voiceVolume: number;
@@ -81,8 +91,13 @@ export type AudioSettings = {
 
 export const DEFAULT_AUDIO: AudioSettings = {
   muted: false,
+  sfxVolume: 0.9,
+  musicTrackId: null,
   musicId: null,
-  musicVolume: 0.15,
+  musicVolume: 0.8,
+  ducking: true,
+  voiceEnabled: false,
+  voiceName: 'Kore',
   voiceId: null,
   voiceVolume: 1,
   extendToVoice: true,
@@ -282,7 +297,7 @@ export const createProject = (overrides: Partial<Project> = {}): Project => {
     voice: {
       enabled: false,
       provider: 'none',
-      note: 'مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي.',
+      note: 'التعليق الصوتي اختياري من خطوة الصوت.',
     },
     audio: {...DEFAULT_AUDIO},
     createdAt: now,
@@ -395,8 +410,11 @@ export const validateProject = (input: unknown): Validation => {
         provider: 'none',
         note: typeof (record.voice as Record<string, unknown> | undefined)?.note === 'string'
           ? ((record.voice as Record<string, unknown>).note as string)
-          : 'مفيش محرك صوت متصل، الفيديو بيطلع بدون تعليق صوتي.',
+          : 'التعليق الصوتي اختياري من خطوة الصوت.',
       },
+      audio: isRecord(record.audio)
+        ? {...DEFAULT_AUDIO, ...(record.audio as Partial<AudioSettings>)}
+        : {...DEFAULT_AUDIO},
       createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
       updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
     },

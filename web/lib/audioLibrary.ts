@@ -68,20 +68,24 @@ const secondsOf = (file: Blob): Promise<number> =>
     audio.src = url;
   });
 
-export const saveAudio = async (file: File, kind: AudioKind): Promise<AudioItem> => {
-  const seconds = await secondsOf(file);
+export const saveAudio = async (file: File, kind: AudioKind): Promise<AudioItem> =>
+  saveAudioBlob(file, file.name, kind);
+
+/** حفظ Blob مولّد (زي التعليق الصوتي المصري) في نفس المكتبة. */
+export const saveAudioBlob = async (blob: Blob, name: string, kind: AudioKind): Promise<AudioItem> => {
+  const seconds = await secondsOf(blob);
   const item: Stored = {
     id: `audio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: file.name,
+    name,
     kind,
-    mime: file.type || (kind === 'music' ? 'audio/mpeg' : 'audio/wav'),
-    size: file.size,
+    mime: blob.type || (kind === 'music' ? 'audio/mpeg' : 'audio/wav'),
+    size: blob.size,
     seconds,
     createdAt: new Date().toISOString(),
-    blob: file,
+    blob,
   };
   await tx('readwrite', (store) => store.put(item));
-  const {blob, ...meta} = item;
+  const {blob: _storedBlob, ...meta} = item;
   return meta;
 };
 

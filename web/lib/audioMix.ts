@@ -22,6 +22,7 @@ import type {Project} from '../../src/schema/project';
 import {sceneSeconds, totalSeconds} from '../../src/schema/project';
 import {cuesForScene} from '../../src/compositions/scenes/sceneAudio';
 import {skinFor} from '../../src/compositions/scenes/skins';
+import {musicGainAt, musicTrackById} from '../../src/schema/audioCatalog';
 
 const SAMPLE_RATE = 48000;
 
@@ -40,18 +41,18 @@ const decode = async (context: BaseAudioContext, url: string): Promise<AudioBuff
 export const projectHasAudio = (project: Project): boolean => {
   const audio = project.audio;
   if (audio && audio.muted) return false;
-  if (audio && (audio.musicUrl || audio.voiceUrl)) return true;
+  if (audio && (audio.musicUrl || audio.musicTrackId || audio.voiceUrl)) return true;
   // حتى من غير موسيقى أو تعليق، المشاهد فيها مؤثرات حركة — لازم تتلزق في الفيديو.
   const skin = skinFor(project.styleId) ?? skinFor('typo');
   if (!skin) return false;
   const fps = project.format?.fps || 30;
   return project.scenes.some((scene) => {
     const frames = Math.max(1, Math.round(sceneSeconds(scene) * fps));
-    return cuesForScene(scene, skin, fps).some((cue) => cue.frame < frames - 2);
+    return cuesForScene(scene, skin, fps, frames).length > 0;
   });
 };
 
-/** مكساج كامل للفيديو: موسيقى (بتتكرر) + تعليق صوتي + مؤثرات الحركة على فريماتها. */
+/** مكساج كامل للفيديو: موسيقى (لوب + فيد + توطية تحت الكلام) + تعليق + مؤثرات. */
 export const renderProjectAudio = async (project: Project): Promise<AudioBuffer | null> => {
   const audio = project.audio;
   if (!audio || audio.muted) return null;
@@ -59,15 +60,42 @@ export const renderProjectAudio = async (project: Project): Promise<AudioBuffer 
   const seconds = Math.max(0.5, totalSeconds(project));
   const context = new OfflineAudioContext(2, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
 
-  if (audio.musicUrl) {
-    const buffer = await decode(context, audio.musicUrl);
+  // ماستر كومبريسور خفيف عشان القمم متكليبش لما الطبقات تتجمع.
+  const master = context.createDynamicsCompressor();
+  master.threshold.value = -9;
+  master.knee.value = 18;
+  master.ratio.value = 4;
+  master.attack.value = 0.004;
+  master.release.value = 0.18;
+  master.connect(context.destination);
+
+  const builtInTrack = musicTrackById(audio.musicTrackId);
+  const musicSrc =
+    audio.musicUrl ??
+    (builtInTrack ? `${window.remotion_staticBase ?? ''}/${builtInTrack.file}` : undefined);
+  if (musicSrc) {
+    const buffer = await decode(context, musicSrc);
     if (buffer) {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
       const gain = context.createGain();
-      gain.gain.value = audio.musicVolume ?? 0.15;
-      source.connect(gain).connect(context.destination);
+      // نفس منحنى المعاينة: فيد إن/أوت + ducking تحت التعليق.
+      const steps = Math.max(16, Math.ceil(seconds * 8));
+      for (let i = 0; i <= steps; i += 1) {
+        const at = (i / steps) * seconds;
+        gain.gain.setValueAtTime(
+          musicGainAt({
+            seconds: at,
+            totalSeconds: seconds,
+            volume: audio.musicVolume ?? 0.8,
+            voiceSeconds: audio.voiceUrl ? audio.voiceSeconds : undefined,
+            ducking: audio.ducking ?? true,
+          }),
+          at,
+        );
+      }
+      source.connect(gain).connect(master);
       source.start(0);
     }
   }
@@ -79,7 +107,7 @@ export const renderProjectAudio = async (project: Project): Promise<AudioBuffer 
       source.buffer = buffer;
       const gain = context.createGain();
       gain.gain.value = audio.voiceVolume ?? 1;
-      source.connect(gain).connect(context.destination);
+      source.connect(gain).connect(master);
       source.start(0);
     }
   }
@@ -88,20 +116,21 @@ export const renderProjectAudio = async (project: Project): Promise<AudioBuffer 
   // عشان المؤثرات تفضل موجودة بنفس منطق الدخول/الرقم/الزرار.
   const skin = skinFor(project.styleId) ?? skinFor('typo');
   const cache = new Map<string, AudioBuffer | null>();
-  if (skin) {
+  const sfxVolume = audio.sfxVolume ?? 0.9;
+  if (skin && sfxVolume > 0) {
     let cursor = 0;
-    for (const scene of project.scenes) {
+    for (let sceneIndex = 0; sceneIndex < project.scenes.length; sceneIndex += 1) {
+      const scene = project.scenes[sceneIndex];
       const frames = Math.max(1, Math.round(sceneSeconds(scene) * fps));
-      for (const cue of cuesForScene(scene, skin, fps)) {
-        if (cue.frame >= frames - 2) continue;
+      for (const cue of cuesForScene(scene, skin, fps, frames, sceneIndex === 0)) {
         if (!cache.has(cue.sound)) cache.set(cue.sound, await decode(context, soundUrl(cue.sound)));
         const buffer = cache.get(cue.sound);
         if (!buffer) continue;
         const source = context.createBufferSource();
         source.buffer = buffer;
         const gain = context.createGain();
-        gain.gain.value = cue.volume;
-        source.connect(gain).connect(context.destination);
+        gain.gain.value = cue.volume * sfxVolume * 0.74;
+        source.connect(gain).connect(master);
         source.start((cursor + cue.frame) / fps);
       }
       cursor += frames;

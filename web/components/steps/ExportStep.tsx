@@ -1,8 +1,11 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import type {AudioSettings, Project} from '../../../src/schema/project';
 import {DEFAULT_AUDIO, MUTQIN_STYLES, STYLE_META, totalFrames, totalSeconds} from '../../../src/schema/project';
+import {MUSIC_TRACKS, VOICE_OPTIONS, defaultTrackForStyle} from '../../../src/schema/audioCatalog';
 import type {AudioItem} from '../../lib/audioLibrary';
+import {audioUrl, saveAudioBlob} from '../../lib/audioLibrary';
 import {downloadJson, projectFileName} from '../../lib/download';
+import {generateVoiceoverBlob} from '../../lib/voiceover';
 import {RenderCard} from '../RenderCard';
 import {Button, Card, SectionTitle} from '../ui';
 import {AudioSection} from './AudioSection';
@@ -12,15 +15,87 @@ type Props = {
   update: (updater: (project: Project) => Project) => void;
 };
 
+const trackUrl = (file: string): string => `${window.remotion_staticBase ?? ''}/${file}`;
+
+const VolumeSlider: React.FC<{label: string; value: number; onChange: (value: number) => void}> = ({
+  label,
+  value,
+  onChange,
+}) => (
+  <label className="small" style={{display: 'flex', alignItems: 'center', gap: 10}}>
+    {label}
+    <input
+      type="range"
+      min={0}
+      max={100}
+      value={Math.round(value * 100)}
+      onChange={(event) => onChange(Number(event.target.value) / 100)}
+      style={{flex: 1}}
+    />
+    <span className="mono">{Math.round(value * 100)}%</span>
+  </label>
+);
+
 export const ExportStep: React.FC<Props> = ({project, update}) => {
-  const audio: AudioSettings = project.audio ?? DEFAULT_AUDIO;
+  const audio: AudioSettings = {...DEFAULT_AUDIO, ...project.audio};
   const setAudio = (patch: Partial<AudioSettings>): void =>
     update((current) => ({...current, audio: {...DEFAULT_AUDIO, ...current.audio, ...patch}}));
   const [quality, setQuality] = useState<'small' | 'full'>('full');
+  const [playingTrack, setPlayingTrack] = useState<string | null>(null);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceDone, setVoiceDone] = useState<string | null>(null);
+  const playerRef = useRef<HTMLAudioElement | null>(null);
   const fileName = projectFileName(project.name, project.id);
   const command = `npm run render:project -- ${fileName}`;
   const style =
     MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
+  const recommended = defaultTrackForStyle(project.styleId);
+
+  // أول مرة يوصل لخطوة الصوت، التراك المقترح لقالب المشروع بيبقى شغال —
+  // الفيديو مبيطلعش صامت إلا لو المستخدم اختار «بدون موسيقى» بنفسه.
+  useEffect(() => {
+    if (!project.audio?.musicTrackId && !project.audio?.musicId) {
+      setAudio({musicTrackId: recommended.id});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+
+  const previewTrack = (trackId: string, file: string): void => {
+    if (playingTrack === trackId) {
+      playerRef.current?.pause();
+      setPlayingTrack(null);
+      return;
+    }
+    playerRef.current?.pause();
+    const player = new Audio(trackUrl(file));
+    player.volume = 0.85;
+    player.onended = () => setPlayingTrack(null);
+    void player.play();
+    playerRef.current = player;
+    setPlayingTrack(trackId);
+  };
+
+  const generateVoice = async (): Promise<void> => {
+    setVoiceBusy(true);
+    setVoiceError(null);
+    setVoiceDone(null);
+    try {
+      const result = await generateVoiceoverBlob(project, audio.voiceName);
+      if (!result.ok) {
+        setVoiceError(result.message);
+        return;
+      }
+      const item = await saveAudioBlob(result.blob, `تعليق مصري — ${project.name}.wav`, 'voice');
+      const url = await audioUrl(item.id);
+      setAudio({voiceEnabled: true, voiceId: item.id, voiceUrl: url ?? undefined, voiceSeconds: result.seconds});
+      setVoiceDone(`التعليق جاهز (${result.seconds.toFixed(0)} ثانية) — اسمعه تحت، وهيتمكس في الفيديو.`);
+    } catch (error) {
+      setVoiceError(error instanceof Error ? error.message : 'توليد التعليق فشل، جرب تاني.');
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
 
   return (
     <div className="stack">
@@ -56,13 +131,73 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
       <Card>
         <SectionTitle
           title="الصوت"
-          subtitle="موسيقى خلفية من مكتبتك المحفوظة، وتعليق صوتي اختياري — الاتنين بيتحطوا في الفيديو وقت التصدير."
+          subtitle="ثلاث طبقات: مؤثرات مصممة لقالبك، موسيقى جاهزة بتتلوب على مدة الفيديو، وتعليق صوتي بلهجة مصرية."
         />
         <div className="stack" style={{gap: 22}}>
+          <div className="stack" style={{gap: 10}}>
+            <strong>مؤثرات الحركة</strong>
+            <span className="small">
+              وشوشات انتقال، بوب مع كل نقطة، ورايزر قبل زر الدعوة — متزامنة مع حركة قالبك.
+            </span>
+            <VolumeSlider label="المستوى" value={audio.sfxVolume} onChange={(value) => setAudio({sfxVolume: value})} />
+          </div>
+
+          <div className="stack" style={{gap: 10}}>
+            <strong>مكتبة الموسيقى الجاهزة</strong>
+            <span className="small">
+              تراكات أصلية بدون حقوق نشر، بتتقص وتتلوب على مدة الفيديو مع دخول وخروج ناعم.
+              المقترح لقالبك: {recommended.title}.
+            </span>
+            <div className="stack" style={{gap: 8}}>
+              {MUSIC_TRACKS.map((track) => {
+                const selected = audio.musicTrackId === track.id && !audio.musicId;
+                return (
+                  <div key={track.id} className="row between" style={{gap: 8, flexWrap: 'wrap'}}>
+                    <span className="small">
+                      {track.title} · {track.mood}
+                      {track.id === recommended.id ? ' · مقترح' : ''}
+                    </span>
+                    <div className="row" style={{gap: 6}}>
+                      <Button variant="ghost" small onClick={() => previewTrack(track.id, track.file)}>
+                        {playingTrack === track.id ? 'إيقاف' : 'استماع'}
+                      </Button>
+                      <Button
+                        variant={selected ? 'primary' : 'secondary'}
+                        small
+                        onClick={() => setAudio({musicTrackId: track.id, musicId: null, musicUrl: undefined})}
+                      >
+                        {selected ? 'مستخدم' : 'استخدم'}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="row between" style={{gap: 8}}>
+                <span className="small">من غير موسيقى خالص</span>
+                <Button
+                  variant={audio.musicTrackId === 'none' && !audio.musicId ? 'primary' : 'ghost'}
+                  small
+                  onClick={() => setAudio({musicTrackId: 'none', musicId: null, musicUrl: undefined})}
+                >
+                  بدون موسيقى
+                </Button>
+              </div>
+            </div>
+            <VolumeSlider label="مستوى الموسيقى" value={audio.musicVolume} onChange={(value) => setAudio({musicVolume: value})} />
+            <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
+              <input
+                type="checkbox"
+                checked={audio.ducking}
+                onChange={(event) => setAudio({ducking: event.target.checked})}
+              />
+              وطّي الموسيقى تلقائيًا أثناء التعليق الصوتي
+            </label>
+          </div>
+
           <AudioSection
             kind="music"
-            title="موسيقى الخلفية"
-            hint="بتتحفظ على جهازك وتفضل لكل المشاريع. المستوى الافتراضي 15% عشان الكلام يبان."
+            title="أو ارفع موسيقاك الخاصة"
+            hint="بتتحفظ على جهازك وتفضل لكل المشاريع، وبتتقدّم على مكتبة الموسيقى الجاهزة."
             accept="audio/mpeg,audio/mp3,audio/wav,audio/*"
             selectedId={audio.musicId}
             volume={audio.musicVolume}
@@ -71,40 +206,93 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
             extra={
               audio.musicId ? (
                 <Button variant="ghost" small onClick={() => setAudio({musicId: null, musicUrl: undefined})}>
-                  شيل الموسيقى
+                  شيل الموسيقى المرفوعة
                 </Button>
               ) : null
             }
           />
-          <AudioSection
-            kind="voice"
-            title="التعليق الصوتي"
-            hint="ارفع تسجيلك، والفيديو هيتمدّ لو التعليق أطول من المشاهد."
-            accept="audio/*"
-            selectedId={audio.voiceId}
-            volume={audio.voiceVolume}
-            onPick={(item: AudioItem, url: string) =>
-              setAudio({voiceId: item.id, voiceUrl: url, voiceSeconds: item.seconds})
-            }
-            onVolume={(value) => setAudio({voiceVolume: value})}
-            extra={
-              <div className="stack" style={{gap: 6}}>
+
+          <div className="stack" style={{gap: 10}}>
+            <div className="row between" style={{gap: 8, flexWrap: 'wrap'}}>
+              <strong>تعليق صوتي بلهجة مصرية</strong>
+              <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <input
+                  type="checkbox"
+                  checked={audio.voiceEnabled}
+                  onChange={(event) =>
+                    setAudio(
+                      event.target.checked
+                        ? {voiceEnabled: true}
+                        : {voiceEnabled: false, voiceId: null, voiceUrl: undefined, voiceSeconds: undefined},
+                    )
+                  }
+                />
+                مفعّل
+              </label>
+            </div>
+            <span className="small">
+              بيقرأ نص كل مشهد بصوت مصري خفيف وحماسي، وكل سطر بيبدأ مع مشهده.
+              لو التوليد فشل، الفيديو بيتصدّر بالموسيقى والمؤثرات عادي.
+            </span>
+            {audio.voiceEnabled ? (
+              <>
+                <div className="row" style={{gap: 6, flexWrap: 'wrap'}}>
+                  {VOICE_OPTIONS.map((voice) => (
+                    <Button
+                      key={voice.id}
+                      variant={audio.voiceName === voice.id ? 'primary' : 'secondary'}
+                      small
+                      title={voice.hint}
+                      onClick={() => setAudio({voiceName: voice.id})}
+                    >
+                      {voice.title}
+                    </Button>
+                  ))}
+                </div>
+                <span className="small">{VOICE_OPTIONS.find((voice) => voice.id === audio.voiceName)?.hint}</span>
+                <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+                  <Button variant="primary" small onClick={() => void generateVoice()} disabled={voiceBusy}>
+                    {voiceBusy ? 'بيولّد التعليق…' : audio.voiceId ? 'ولّد التعليق من جديد' : 'ولّد التعليق الصوتي'}
+                  </Button>
+                  {audio.voiceId ? (
+                    <Button
+                      variant="ghost"
+                      small
+                      onClick={() => setAudio({voiceId: null, voiceUrl: undefined, voiceSeconds: undefined})}
+                    >
+                      شيل التعليق
+                    </Button>
+                  ) : null}
+                </div>
+                {voiceError ? <span className="small" style={{color: '#ff8080'}}>{voiceError}</span> : null}
+                {voiceDone ? <span className="small">{voiceDone}</span> : null}
+                {audio.voiceUrl ? <audio controls src={audio.voiceUrl} style={{width: '100%'}} /> : null}
+                <VolumeSlider label="مستوى التعليق" value={audio.voiceVolume} onChange={(value) => setAudio({voiceVolume: value})} />
                 <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
                   <input
                     type="checkbox"
                     checked={audio.extendToVoice}
                     onChange={(event) => setAudio({extendToVoice: event.target.checked})}
                   />
-                  مدّ الفيديو لو التعليق أطول
+                  مدّ الفيديو لو التعليق أطول من المشاهد
                 </label>
-                {audio.voiceId ? (
-                  <Button variant="ghost" small onClick={() => setAudio({voiceId: null, voiceUrl: undefined})}>
-                    شيل التعليق
-                  </Button>
-                ) : null}
-              </div>
+              </>
+            ) : null}
+          </div>
+
+          <AudioSection
+            kind="voice"
+            title="أو ارفع تسجيلك الصوتي"
+            hint="تسجيلك بيتحفظ على جهازك، والفيديو هيتمدّ لو التعليق أطول من المشاهد."
+            accept="audio/*"
+            selectedId={audio.voiceId}
+            volume={audio.voiceVolume}
+            onPick={(item: AudioItem, url: string) =>
+              setAudio({voiceEnabled: true, voiceId: item.id, voiceUrl: url, voiceSeconds: item.seconds})
             }
+            onVolume={(value) => setAudio({voiceVolume: value})}
           />
+
           <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
             <input type="checkbox" checked={audio.muted} onChange={(event) => setAudio({muted: event.target.checked})} />
             اكتم كل الصوت في الفيديو النهائي
@@ -125,6 +313,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
           </div>
           <span className="small">
             شغّل الأمر ده في فولدر المشروع بعد ما تحط الملف جنب package.json — الفيديو هيطلع في فولدر out.
+            الموسيقى الجاهزة والمؤثرات بتترندر معاه، والتعليق المولّد بيشتغل من تصدير المتصفح.
           </span>
           <span className="small">{totalFrames(project)} إطار · {project.format.fps}fps</span>
         </div>
