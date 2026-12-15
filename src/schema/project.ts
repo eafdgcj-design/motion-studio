@@ -72,6 +72,11 @@ export type AudioSettings = {
   voiceVolume: number;
   /** لو التعليق أطول من الفيديو، الفيديو بيتمدّ عليه. */
   extendToVoice: boolean;
+  /** رابط تشغيل مؤقت (blob) — بيتحسب من المكتبة وقت الفتح، مش بيتحفظ. */
+  musicUrl?: string;
+  voiceUrl?: string;
+  /** مدة التعليق الصوتي بالثواني (من الملف نفسه). */
+  voiceSeconds?: number;
 };
 
 export const DEFAULT_AUDIO: AudioSettings = {
@@ -291,8 +296,15 @@ export const sceneSeconds = (scene: Scene): number => {
   return Math.min(20, Math.max(0.5, value));
 };
 
-export const totalSeconds = (project: Project): number =>
-  project.scenes.reduce((sum, scene) => sum + sceneSeconds(scene), 0);
+export const totalSeconds = (project: Project): number => {
+  const scenes = project.scenes.reduce((sum, scene) => sum + sceneSeconds(scene), 0);
+  const audio = project.audio;
+  // التعليق الصوتي بيمدّ التايم لاين لو أطول من المشاهد.
+  if (audio?.extendToVoice && audio.voiceId && audio.voiceSeconds) {
+    return Math.max(scenes, audio.voiceSeconds + 0.4);
+  }
+  return scenes;
+};
 
 export const totalFrames = (project: Project): number =>
   Math.max(1, Math.round(totalSeconds(project) * (project.format?.fps || 30)));

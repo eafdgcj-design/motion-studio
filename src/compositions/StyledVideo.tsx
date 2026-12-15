@@ -9,6 +9,7 @@ import {KineticShowcase} from './showcase/KineticShowcase';
 import {DocumentaryShowcase} from './showcase/DocumentaryShowcase';
 import {GlassShowcase} from './showcase/GlassShowcase';
 import {DoodleShowcase} from './showcase/DoodleShowcase';
+import {Audio} from '@remotion/media';
 import {SceneAudio} from './scenes/sceneAudio';
 import {SceneView} from './scenes/SceneKit';
 import {skinFor} from './scenes/skins';
@@ -56,5 +57,16 @@ export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({proj
     return node;
   });
 
-  return <AbsoluteFill style={{backgroundColor: '#000'}}>{sequences}</AbsoluteFill>;
+  const audio = project.audio;
+  const musicUrl = audio?.musicUrl;
+  const voiceUrl = audio?.voiceUrl;
+  return (
+    <AbsoluteFill style={{backgroundColor: '#000'}}>
+      {sequences}
+      {musicUrl && !(muted ?? audio?.muted) ? (
+        <Audio src={musicUrl} volume={audio?.musicVolume ?? 0.15} loop />
+      ) : null}
+      {voiceUrl && !(muted ?? audio?.muted) ? <Audio src={voiceUrl} volume={audio?.voiceVolume ?? 1} /> : null}
+    </AbsoluteFill>
+  );
 };

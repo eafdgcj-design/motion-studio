@@ -9,6 +9,7 @@ import {StyleGallery} from './components/StyleGallery';
 import {deleteProject, getGeminiKey, loadProjects, saveProject, setGeminiKey} from './lib/storage';
 import {loadUiFonts} from './lib/uiFonts';
 import {maybeAutoRender} from './lib/autorender';
+import {audioUrl} from './lib/audioLibrary';
 
 export type Route =
   | {name: 'home'}
@@ -27,6 +28,26 @@ export const App: React.FC = () => {
   useEffect(() => {
     void loadUiFonts();
   }, []);
+
+  // روابط الموسيقى/التعليق blob مش بتتحفظ، فبنعيد بناءها من المكتبة أول ما المشروع يفتح.
+  useEffect(() => {
+    if (!current?.audio) return;
+    const {musicId, voiceId, musicUrl, voiceUrl} = current.audio;
+    if ((!musicId || musicUrl) && (!voiceId || voiceUrl)) return;
+    let cancelled = false;
+    void (async () => {
+      const [music, voice] = await Promise.all([audioUrl(musicId), audioUrl(voiceId)]);
+      if (cancelled) return;
+      setCurrent((value) =>
+        value && value.id === current.id
+          ? {...value, audio: {...value.audio!, musicUrl: music ?? value.audio?.musicUrl, voiceUrl: voice ?? value.audio?.voiceUrl}}
+          : value,
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [current?.id, current?.audio?.musicId, current?.audio?.voiceId]);
 
   // Automated browser check hook: only runs when ?autorender= is in the URL.
   const autoRenderStarted = useRef(false);

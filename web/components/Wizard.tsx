@@ -63,7 +63,7 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
           ) : null}
           {step === 1 ? <StyleStep project={project} update={update} onNext={next} /> : null}
           {step === 2 ? <ScenesStep project={project} update={update} /> : null}
-          {step === 3 ? <ExportStep project={project} /> : null}
+          {step === 3 ? <ExportStep project={project} update={update} /> : null}
 
           <div className="row between" style={{marginTop: 22}}>
             <Button variant="secondary" onClick={prev} disabled={step === 0}>
