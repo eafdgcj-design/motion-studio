@@ -1,5 +1,5 @@
 import React from 'react';
-import {Easing, interpolate, spring} from 'remotion';
+import {Easing, interpolate, spring, useVideoConfig} from 'remotion';
 import type {Scene} from '../../schema/project';
 import type {Skin} from './skins';
 import {DoodleMark, Tape, surfaceStyle} from './styleChrome';
@@ -19,6 +19,8 @@ const fit = (text: string, max: number, box: number): number => {
  * بلغة كل نمط (ختم حبر / توهج نيون / خط تحت الزرار / دبوس / دايرة مرسومة).
  */
 export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
+  const {width, height} = useVideoConfig();
+  const landscape = width > height;
   const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
   const cursorIn = interpolate(frame, [10, 24], [0, 1], {...CLAMP, easing: OUT});
   const press = interpolate(frame, [26, 30, 36], [0, 1, 0], CLAMP);
@@ -73,6 +75,47 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
       </svg>
     </div>
   );
+
+  // عرضي (16:9): العنوان يمين والزرار شمال في نفس الصف.
+  if (landscape) {
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          gridTemplateColumns: '1.2fr 0.95fr',
+          alignItems: 'center',
+          gap: 40 * s,
+          padding: '7% 6%',
+          direction: 'rtl',
+        }}
+      >
+        <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, alignItems: 'flex-start', textAlign: 'right'}}>
+          {title(190)}
+          {subtitle(46)}
+        </div>
+        <div style={{position: 'relative', display: 'flex', justifyContent: 'center'}}>
+          <div
+            style={{
+              padding: `${38 * s}px ${78 * s}px`,
+              borderRadius: 999,
+              background: skin.accent,
+              color: skin.onAccent,
+              fontFamily: skin.font,
+              fontSize: 58 * s,
+              fontWeight: 800,
+              transform: `scale(${pulse * (1 - 0.05 * press)})`,
+              boxShadow: `0 ${18 * s}px ${40 * s}px ${skin.accent}66`,
+            }}
+          >
+            {label}
+          </div>
+          {cursor('62%', '60%')}
+        </div>
+      </div>
+    );
+  }
 
   // ---------------- paper: قصاصة + زرار ورق + ختم حبر عند الضغط ----------------
   if (skin.layout === 'paper') {
@@ -320,11 +363,11 @@ export const CtaScene: React.FC<Props> = ({scene, skin, s, frame, fps}) => {
             kind="circle"
             color={skin.accent2}
             s={s}
-            width={520}
-            height={300}
+            width={640}
+            height={380}
             style={{
               left: '50%',
-              top: '50%',
+              top: '58%',
               transform: `translate(-50%, -50%) scale(${interpolate(frame, [24, 36], [0.6, 1], {...CLAMP, easing: OUT})})`,
               opacity: interpolate(frame, [24, 32], [0, 0.9], CLAMP),
             }}

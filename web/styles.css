@@ -1,18 +1,19 @@
 :root {
-  --bg: #05070f;
-  --bg-soft: #080c17;
-  --panel: #0c1120;
-  --panel-2: #111829;
-  --line: #1e2740;
-  --line-soft: #161d30;
-  --text: #eaf0ff;
-  --muted: #93a2c4;
-  --muted-2: #6b7a9c;
-  --accent: #2ee6c5;
-  --accent-ink: #03221d;
-  --accent-2: #7c5cff;
+  /* P1 ليموني داكن: نفس هوية الفيديوهات (خلفية شبه سودا، نص أوف وايت، أكسنت ليموني). */
+  --bg: #101110;
+  --bg-soft: #141614;
+  --panel: #181a18;
+  --panel-2: #1e211e;
+  --line: #2c302b;
+  --line-soft: #232623;
+  --text: #f0f2ed;
+  --muted: #b7bdae;
+  --muted-2: #8a9084;
+  --accent: #c5ef43;
+  --accent-ink: #101110;
+  --accent-2: #e2572b;
   --warn: #ffb020;
-  --danger: #ff5d6c;
+  --danger: #ff6b5d;
   --radius: 18px;
   --radius-lg: 26px;
   color-scheme: dark;
@@ -36,8 +37,8 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
   background-image:
-    radial-gradient(circle at 80% -10%, rgba(124, 92, 255, 0.18), transparent 45%),
-    radial-gradient(circle at 10% 0%, rgba(46, 230, 197, 0.12), transparent 40%);
+    radial-gradient(circle at 82% -8%, rgba(197, 239, 67, 0.16), transparent 46%),
+    radial-gradient(circle at 8% 2%, rgba(226, 87, 43, 0.10), transparent 42%);
   background-attachment: fixed;
 }
 
@@ -205,11 +206,11 @@ p {
 
 /* ---------- buttons ---------- */
 .btn {
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 12px;
   border: 1px solid transparent;
   padding: 11px 20px;
   font-weight: 700;
@@ -224,7 +225,7 @@ p {
 }
 
 .btn.primary {
-  background: linear-gradient(135deg, var(--accent), #35d0ff);
+  background: var(--accent);
   color: var(--accent-ink);
 }
 

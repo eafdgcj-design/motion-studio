@@ -183,6 +183,8 @@ const fillSize = (text: string, maxFont: number, maxWidth: number, maxLines: num
 };
 
 const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
+  const {width, height} = useVideoConfig();
+  const landscape = width > height;
   const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
   const lines = Math.min(3, Math.max(1, Math.ceil(chars(scene.title) / 9)));
   const layout = skin.layout;
@@ -262,6 +264,37 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
     textAlign: 'center',
   };
 
+  // عرضي (16:9): تخطيط أفقي حقيقي — العنوان يمين والخط والشريط شمال، مش عمود متمركز.
+  if (landscape) {
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          gridTemplateColumns: '1.25fr 0.9fr',
+          alignItems: 'center',
+          gap: 48 * s,
+          padding: '7% 6%',
+          direction: 'rtl',
+        }}
+      >
+        <div style={{display: 'flex', flexDirection: 'column', gap: 22 * s, alignItems: 'flex-start', textAlign: 'right'}}>
+          {headline}
+          <div style={{height: 9 * s, width: `${barGrow * 70}%`, background: skin.accent, borderRadius: 999}} />
+        </div>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 20 * s, alignItems: 'flex-start', textAlign: 'right', borderRight: `${3 * s}px solid ${skin.accent}55`, paddingRight: 26 * s}}>
+          {subtitle}
+          <div style={{display: 'flex', gap: 10 * s}}>
+            {[0, 1, 2].map((dot) => (
+              <span key={dot} style={{width: 12 * s, height: 12 * s, borderRadius: 999, background: dot === 0 ? skin.accent : `${skin.accent}55`}} />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // kinetic: مفيش أيقونة ولا صندوق — نص ضخم وخطوط هندسية ونبضة تأكيد.
   if (layout === 'kinetic') {
     return (
@@ -279,8 +312,8 @@ const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   // bento: شبكة غير متماثلة — بلوك عريض للعنوان + بلوك للسطر + مربع لون.
   if (layout === 'bento') {
     return (
-      <div style={{...frameStyle, justifyContent: 'center'}}>
-        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20 * s, width: '100%', alignContent: 'center'}}>
+      <div style={{...frameStyle, justifyContent: 'space-between', paddingTop: '10%', paddingBottom: '10%'}}>
+        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20 * s, width: '100%', alignContent: 'space-between', flex: 1}}>
           <div
             style={{
               gridColumn: '1 / -1',
