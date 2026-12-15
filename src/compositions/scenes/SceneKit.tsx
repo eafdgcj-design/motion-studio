@@ -107,19 +107,19 @@ const Backdrop: React.FC<{skin: Skin; accentGlow: number; frame?: number; fps?: 
       />
     ) : null}
     {skin.texture === 'map' ? (
-      <AbsoluteFill style={{background: 'radial-gradient(circle at 70% 30%, #E4E9D9 0%, #F2ECDD 60%)'}} />
+      <AbsoluteFill style={{background: `radial-gradient(circle at 70% 30%, ${skin.surface} 0%, ${skin.bg} 60%)`}} />
     ) : null}
     {skin.texture === 'glass' ? (
       <AbsoluteFill
         style={{
-          background: `radial-gradient(circle at 50% 22%, ${skin.accent}26, transparent 60%), linear-gradient(180deg, #221F3C 0%, #141226 100%)`,
+          background: `radial-gradient(circle at 50% 22%, ${skin.accent}26, transparent 60%), linear-gradient(180deg, ${skin.bg} 0%, #05070a 100%)`,
         }}
       />
     ) : null}
     {skin.texture === 'type' ? (
       <AbsoluteFill
         style={{
-          background: `radial-gradient(circle at 76% 24%, ${skin.accent}22, transparent 55%), #381525`,
+          background: `radial-gradient(circle at 76% 24%, ${skin.accent}22, transparent 55%), ${skin.bg}`,
         }}
       />
     ) : null}
@@ -177,12 +177,14 @@ type SceneBodyProps = {scene: Scene; skin: Skin; s: number; frame: number; fps: 
 const fillSize = (text: string, maxFont: number, maxWidth: number, maxLines: number): number => {
   const n = Math.max(1, chars(text));
   const perLine = Math.ceil(n / Math.max(1, maxLines));
-  return Math.max(26, Math.min(maxFont, maxWidth / (0.62 * perLine)));
+  // 0.78 هو متوسط عرض الحرف العربي مع المسافات — أدق من 0.62 اللي كان بيطلّع
+  // عنوان أكبر من الكارت ويخرج منه.
+  return Math.max(26, Math.min(maxFont, maxWidth / (0.78 * perLine)));
 };
 
 const TitleScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
   const enter = spring({frame, fps, config: {damping: 18, mass: 0.7}});
-  const lines = Math.min(4, Math.max(2, Math.ceil(chars(scene.title) / 6)));
+  const lines = Math.min(3, Math.max(1, Math.ceil(chars(scene.title) / 9)));
   const layout = skin.layout;
   const size = fillSize(scene.title, (layout === 'kinetic' ? 250 : 240) * s, 0.92 * 1080 * s, lines);
   const barGrow = interpolate(frame, [6, 26], [0, 1], {...CLAMP, easing: OUT});
