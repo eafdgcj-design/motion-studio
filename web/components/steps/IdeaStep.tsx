@@ -57,7 +57,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
       }
       setScripts([]);
       setSource(null);
-      setFailure(`المولّد مرجّعش سيناريوهات (${live.code}): ${live.message}`);
+      setFailure(`(${live.code}) ${live.message}`);
     } finally {
       setLoading(false);
       update((current) => ({...current, idea, targetSeconds: target}));
@@ -158,9 +158,8 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
 
         {failure ? (
           <div className="notice demo" style={{marginTop: 14}}>
-            <div style={{fontWeight: 700, marginBottom: 6}}>المولّد مش شغال دلوقتي — مفيش سيناريوهات اتولّدت.</div>
-            <div className="small" style={{marginBottom: 10}}>
-              {failure}
+            <div style={{fontWeight: 700, marginBottom: 10}}>
+              مقدرناش نجيب سيناريوهات دلوقتي. جرّب تاني بعد شوية.
             </div>
             <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
               <Button variant="primary" small onClick={() => void run()} disabled={loading}>
@@ -170,6 +169,12 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
                 استخدم مثال جاهز وعدّله
               </Button>
             </div>
+            <details className="advanced" style={{marginTop: 12}}>
+              <summary>تفاصيل</summary>
+              <div className="small" style={{marginTop: 8}}>
+                {failure}
+              </div>
+            </details>
           </div>
         ) : null}
       </Card>

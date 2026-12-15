@@ -684,61 +684,78 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
 
   // ---------- doodle: توزيع حر + دايرة وسهم مرسومين حوالين الأرقام ----------
   if (layout === 'doodle') {
-    const shifts = [0, 60, 12, 72];
+    const spots = [
+      {top: '2%', right: '4%'},
+      {top: '28%', left: '1%'},
+      {top: '54%', right: '7%'},
+      {top: '79%', left: '5%'},
+    ];
     return (
-      <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: '6%', gap: 14 * s, direction: 'rtl'}}>
+      <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: '6%', gap: 12 * s, direction: 'rtl'}}>
         {header}
-        <div style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', paddingTop: 10 * s}}>
+        <div style={{position: 'relative', flex: 1, marginTop: 18 * s}}>
           {items.map((item, index) => {
             const enter = enterFor(index);
+            const spot = spots[index % spots.length];
             return (
               <div
                 key={`${item}-${index}`}
                 style={{
+                  position: 'absolute',
+                  ...spot,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 26 * s,
-                  marginRight: shifts[index % shifts.length] * s,
+                  gap: 22 * s,
+                  maxWidth: '84%',
                   opacity: enter,
-                  transform: `translateY(${(1 - enter) * 22 * s}px) rotate(${index % 2 === 0 ? -0.6 : 0.7}deg)`,
-                  position: 'relative',
+                  transform: `translateY(${(1 - enter) * 22 * s}px) rotate(${index % 2 === 0 ? -1 : 1.1}deg)`,
                 }}
               >
-                <span style={{position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                <span style={{position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
                   <DoodleMark
                     kind="circle"
                     color={skin.accent}
                     s={s}
-                    width={130}
-                    height={120}
+                    width={112}
+                    height={102}
                     style={{left: '50%', top: '50%', transform: 'translate(-50%, -50%)'}}
                   />
                   <span
                     style={{
                       fontFamily: skin.font,
-                      fontSize: 58 * s,
+                      fontSize: 62 * s,
                       fontWeight: 800,
                       color: skin.accent2,
-                      width: 76 * s,
+                      width: 80 * s,
                       textAlign: 'center',
                     }}
                   >
                     {index + 1}
                   </span>
                 </span>
-                <span style={{fontFamily: skin.font, fontSize: 70 * s, fontWeight: 600, color: skin.ink, lineHeight: 1.35}}>
+                <span style={{fontFamily: skin.font, fontSize: 84 * s, fontWeight: 600, color: skin.ink, lineHeight: 1.32, position: 'relative'}}>
                   {item}
+                  {index === 2 ? (
+                    <DoodleMark
+                      kind="underline"
+                      color={skin.accent}
+                      s={s}
+                      width={300}
+                      height={50}
+                      style={{right: 0, bottom: -30 * s, opacity: 0.9}}
+                    />
+                  ) : null}
+                  {index === 0 ? (
+                    <DoodleMark
+                      kind="arrow"
+                      color={skin.accent2}
+                      s={s}
+                      width={96}
+                      height={72}
+                      style={{left: 34 * s, top: -46 * s, opacity: 0.85}}
+                    />
+                  ) : null}
                 </span>
-                {index === items.length - 1 ? (
-                  <DoodleMark
-                    kind="arrow"
-                    color={skin.accent2}
-                    s={s}
-                    width={170}
-                    height={110}
-                    style={{left: -60 * s, top: -10 * s, opacity: 0.8}}
-                  />
-                ) : null}
               </div>
             );
           })}
@@ -891,6 +908,7 @@ const BulletsScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) =>
 };
 
 const StatScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
+  const layout = skin.layout;
   const raw = scene.bigNumber || scene.title;
   const match = raw.match(/(-?\d+(?:[.,]\d+)?)/);
   const target = match ? Number(match[1].replace(',', '.')) : null;
@@ -938,18 +956,40 @@ const StatScene: React.FC<SceneBodyProps> = ({scene, skin, s, frame, fps}) => {
         />
         <div
           style={{
-            fontFamily: skin.font,
-            fontSize: Math.max(60, Math.min(470 * s, (0.88 * 1080 * s) / (Math.max(1, chars(value)) * 0.82))),
-            fontWeight: 700,
-            lineHeight: 0.98,
-            color: skin.accent,
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: layout === 'kinetic' ? 0 : `${38 * s}px ${58 * s}px`,
+            ...(layout === 'kinetic' ? {} : surfaceStyle(skin, s)),
             transform: `scale(${0.86 + 0.14 * zoom})`,
             opacity: zoom,
-            textShadow: `0 0 ${90 * s}px ${skin.accent}66`,
-            whiteSpace: 'nowrap',
           }}
         >
-          {value}
+          <div
+            style={{
+              fontFamily: skin.font,
+              fontSize: Math.max(60, Math.min(470 * s, (0.82 * 1080 * s) / (Math.max(1, chars(value)) * 0.82))),
+              fontWeight: 700,
+              lineHeight: 0.98,
+              color: skin.accent,
+              textShadow: `0 0 ${90 * s}px ${skin.accent}66`,
+              whiteSpace: 'nowrap',
+              position: 'relative',
+            }}
+          >
+            {value}
+          </div>
+          {layout === 'doodle' ? (
+            <DoodleMark
+              kind="circle"
+              color={skin.accent2}
+              s={s}
+              width={560}
+              height={240}
+              style={{left: '50%', top: '50%', transform: 'translate(-50%, -50%)', opacity: 0.85}}
+            />
+          ) : null}
         </div>
       </div>
       <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 * s, width: '100%'}}>
