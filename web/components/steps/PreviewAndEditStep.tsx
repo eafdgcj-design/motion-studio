@@ -12,7 +12,7 @@ type Props = {
 };
 
 /** معاينة وتعديل خفيف: المشغل فوق، وتحته المشاهد مغلقة بالعنوان بس. */
-export const PreviewAndEditStep: React.FC<Props> = ({project, update, onNext}) => {
+export const PreviewAndEditStep: React.FC<Props> = ({project, update}) => {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const patchScene = (id: string, patch: Partial<Scene>): void =>
@@ -29,9 +29,7 @@ export const PreviewAndEditStep: React.FC<Props> = ({project, update, onNext}) =
           <span className="small">
             {project.scenes.length} مشاهد · {sceneSeconds(project.scenes[0] ?? {seconds: 0} as Scene).toFixed(0)} ث للمشهد
           </span>
-          <Button variant="primary" onClick={onNext}>
-            الانتقال للتصدير
-          </Button>
+<span className="small">راجع المشاهد، وبعدين دوس «الخطوة الجاية» تحت.</span>
         </div>
       </Card>
 
@@ -62,7 +60,7 @@ export const PreviewAndEditStep: React.FC<Props> = ({project, update, onNext}) =
                         onChange={(event) => patchScene(scene.id, {title: event.target.value})}
                       />
                     </label>
-                    <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
+                    {project.styleId !== 'typo' && project.styleId !== 'kinetic' ? (<div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
                       <label className="btn secondary small" style={{cursor: 'pointer'}}>
                         {scene.imageUrl ? 'بدّل الصورة' : 'ارفع صورة'}
                         <input
@@ -83,7 +81,7 @@ export const PreviewAndEditStep: React.FC<Props> = ({project, update, onNext}) =
                           </Button>
                         </>
                       ) : null}
-                    </div>
+                    </div>) : null}
                   </div>
                 ) : null}
               </div>

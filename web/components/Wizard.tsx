@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import type {Project} from '../../src/schema/project';
 import {MUTQIN_STYLES, STYLE_META, totalSeconds} from '../../src/schema/project';
 import {Preview} from './Preview';
@@ -22,6 +22,7 @@ type Props = {
 export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit, apiKey, onOpenSettings}) => {
   const style =
     MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
+  useEffect(() => { window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior}); }, [step]);
   const next = (): void => setStep(Math.min(STEPS.length - 1, step + 1));
   const prev = (): void => setStep(Math.max(0, step - 1));
 
@@ -55,7 +56,7 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
         ))}
       </div>
 
-      <div className="wizard-body">
+      <div className={`wizard-body ${step === 1 ? 'single' : ''}`}>
         <div>
           {step === 0 ? (
             <IdeaStep project={project} update={update} apiKey={apiKey} onOpenSettings={onOpenSettings} onNext={next} />
@@ -67,26 +68,21 @@ export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit,
             <Button variant="secondary" onClick={prev} disabled={step === 0}>
               الخطوة السابقة
             </Button>
-            <Button
-              variant="primary"
-              onClick={next}
-              disabled={step === STEPS.length - 1 || (step === 0 && !project.script)}
-              title={step === 0 && !project.script ? 'اكتب فكرتك واضغط «أنشئ الفيديو بالذكاء الاصطناعي» الأول' : undefined}
-            >
-              {step === 0 && !project.script ? 'أنشئ الفيديو الأول' : 'الخطوة الجاية'}
-            </Button>
+{step < STEPS.length - 1 && !(step === 0 && !project.script) ? (
+              <Button variant="primary" onClick={next}>الخطوة الجاية</Button>
+            ) : <span className="small">{step === 0 ? 'أنشئ الفيديو الأول عشان تكمّل' : 'دي آخر خطوة — حمّل الفيديو من فوق'}</span>}
           </div>
         </div>
 
-        <aside className="preview-panel">
+{step !== 1 ? (<aside className="preview-panel">
           <Card style={{padding: 14}}>
             <Preview project={project} autoPlay />
             <div className="row between" style={{marginTop: 10}}>
               <span className="small">{style?.name ?? project.styleId}</span>
-              <span className="small">{totalSeconds(project).toFixed(1)} ث</span>
+              <span className="small">{(project.script ? totalSeconds(project) : project.targetSeconds ?? totalSeconds(project)).toFixed(1)} ث</span>
             </div>
           </Card>
-        </aside>
+        </aside>) : null}
       </div>
     </div>
   );

@@ -32,7 +32,7 @@ export const SHOWCASES: ShowcaseEntry[] = [
   {
     styleId: 'bento',
     name: 'شبكة بينتو',
-    tagline: 'بطاقات تتبدل أماكنها',
+    tagline: 'بطاقات وشبكة',
     Component: BentoShowcase as unknown as React.ComponentType<Record<string, unknown>>,
     durationInFrames: BENTO.durationSeconds * BENTO.fps,
     fps: BENTO.fps,
@@ -40,7 +40,7 @@ export const SHOWCASES: ShowcaseEntry[] = [
   {
     styleId: 'paper',
     name: 'كولاج وقصاصات',
-    tagline: 'ورق حقيقي وظلال',
+    tagline: 'ورق حقيقي',
     Component: PaperShowcase as unknown as React.ComponentType<Record<string, unknown>>,
     durationInFrames: PAPER.durationSeconds * PAPER.fps,
     fps: PAPER.fps,

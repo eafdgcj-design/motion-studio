@@ -178,10 +178,11 @@ export const assembleVoiceWav = (
 export const generateVoiceoverBlob = async (
   project: Project,
   voice: string,
+  signal?: AbortSignal,
 ): Promise<{ok: true; blob: Blob; seconds: number; model: string} | {ok: false; message: string}> => {
   const lines = buildVoiceLines(project);
   if (lines.length === 0) return {ok: false, message: 'المشاهد مفيهاش نص يتقال.'};
-  const result = await requestVoiceover(lines, voice);
+  const result = await requestVoiceover(lines, voice, signal);
   if (!result.ok) return {ok: false, message: result.message};
   const {bytes, seconds} = assembleVoiceWav(result.clips, sceneStartSeconds(project));
   return {

@@ -22,6 +22,14 @@ export type GeminiResult =
   | {ok: true; scripts: Script[]; model: string}
   | {ok: false; code: string; message: string};
 
+/** إصلاح كلمات مصرية اتقطعت في رد الموديل، زي «بي بدور» بدل «بيدور». */
+const cleanArabic = (text: string): string =>
+  text
+    .replace(/\s+/g, ' ')
+    .replace(/(^|\s)بي\s+(?=[يتنأ])/g, '$1بي')
+    .replace(/(^|\s)ها\s+(?=[يتنأ])/g, '$1ها')
+    .trim();
+
 const KINDS: ScriptKind[] = ['commercial', 'story', 'creative'];
 const SCENE_TYPES: SceneType[] = ['title', 'feature', 'stat', 'bullets', 'cta'];
 
@@ -35,14 +43,14 @@ const toScripts = (raw: unknown): Script[] => {
           .map((beat) => {
             const b = beat as {type?: unknown; title?: unknown; subtitle?: unknown; items?: unknown; bigNumber?: unknown};
             const type = SCENE_TYPES.includes(b.type as SceneType) ? (b.type as SceneType) : 'feature';
-            const title = typeof b.title === 'string' ? b.title.trim() : '';
+            const title = typeof b.title === 'string' ? cleanArabic(b.title) : '';
             const items = Array.isArray(b.items)
-              ? b.items.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 4)
+              ? b.items.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(cleanArabic).slice(0, 4)
               : [];
             return {
               type,
               title,
-              subtitle: typeof b.subtitle === 'string' ? b.subtitle.trim() : '',
+              subtitle: typeof b.subtitle === 'string' ? cleanArabic(b.subtitle) : '',
               items,
               bigNumber: typeof b.bigNumber === 'string' ? b.bigNumber : '',
             };
@@ -53,8 +61,8 @@ const toScripts = (raw: unknown): Script[] => {
     const kind = KINDS.includes(entry.kind as ScriptKind) ? (entry.kind as ScriptKind) : 'commercial';
     scripts.push({
       kind,
-      title: typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : 'سيناريو',
-      logline: typeof entry.logline === 'string' ? entry.logline.trim() : '',
+      title: typeof entry.title === 'string' && entry.title.trim() ? cleanArabic(entry.title) : 'سيناريو',
+      logline: typeof entry.logline === 'string' ? cleanArabic(entry.logline) : '',
       beats,
     });
   }

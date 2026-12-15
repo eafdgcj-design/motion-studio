@@ -2,6 +2,7 @@ import React from 'react';
 import type {Project} from '../../../src/schema/project';
 import {MUTQIN_STYLES} from '../../../src/schema/project';
 import {Button, Card, SectionTitle} from '../ui';
+import {StyleMiniPreview} from '../StyleMiniPreview';
 
 type Props = {
   project: Project;
@@ -27,16 +28,9 @@ export const StyleStep: React.FC<Props> = ({project, update, onNext}) => (
             className={`style-tile ${project.styleId === style.id ? 'selected' : ''}`}
             onClick={() => update((current) => ({...current, styleId: style.id}))}
           >
-            <div
-              className="style-tile-preview"
-              style={{
-                background: `linear-gradient(140deg, ${style.swatch.accent}, ${style.swatch.accent2} 58%, ${style.swatch.bg})`,
-                color: style.swatch.text,
-              }}
-            >
-              <span>{style.tagline}</span>
-            </div>
+            <StyleMiniPreview styleId={style.id} name={style.name} />
             <strong>{style.name}</strong>
+            <span className="small">{style.tagline}</span>
           </button>
         ))}
       </div>

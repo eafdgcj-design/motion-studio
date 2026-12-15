@@ -32,6 +32,7 @@ export const AudioSection: React.FC<Props> = ({
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const refresh = async (): Promise<void> => setItems(await listAudio(kind));
 
@@ -90,11 +91,14 @@ export const AudioSection: React.FC<Props> = ({
                   onClick={async () => {
                     const url = await audioUrl(item.id);
                     if (!url) return;
+                    window.dispatchEvent(new Event('motion:pause-preview'));
+                    audioRef.current?.pause();
                     if (playing === item.id) {
                       setPlaying(null);
                       return;
                     }
                     const audio = new Audio(url);
+                    audioRef.current = audio;
                     audio.volume = 0.8;
                     audio.onended = () => setPlaying(null);
                     void audio.play();
@@ -131,6 +135,7 @@ export const AudioSection: React.FC<Props> = ({
       <label className="small" style={{display: 'flex', alignItems: 'center', gap: 10}}>
         المستوى
         <input
+          aria-label={`${title} — المستوى`}
           type="range"
           min={0}
           max={100}

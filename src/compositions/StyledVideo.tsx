@@ -1,8 +1,9 @@
 import React from 'react';
-import {AbsoluteFill, Sequence, interpolate, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Sequence, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {Audio} from '@remotion/media';
 import type {Project, StyleId} from '../schema/project';
-import {sceneSeconds} from '../schema/project';
+import {sceneSeconds, totalSeconds} from '../schema/project';
+import {musicGainAt, musicTrackById} from '../schema/audioCatalog';
 import {ProjectVideo} from './ProjectVideo';
 import {BentoShowcase} from './showcase/BentoShowcase';
 import {PaperShowcase} from './showcase/PaperShowcase';
@@ -49,7 +50,7 @@ const SceneFade: React.FC<{durationInFrames: number; children: React.ReactNode}>
       : interpolate(
           frame,
           [0, fade, Math.max(fade, durationInFrames - fade), durationInFrames],
-          [0, 1, 1, 0.25],
+          [0.85, 1, 1, 0.4],
           {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
         );
   return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
@@ -63,7 +64,7 @@ export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({proj
   const fps = project.format?.fps || 30;
   const format = project.format.width > project.format.height ? 'landscape' : 'vertical';
   let cursor = 0;
-  const sequences = project.scenes.map((scene) => {
+  const sequences = project.scenes.map((scene, sceneIndex) => {
     const seconds = sceneSeconds(scene);
     const frames = Math.max(1, Math.round(seconds * fps));
     const node = (
@@ -77,7 +78,7 @@ export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({proj
             showCursor={false}
           />
         </SceneFade>
-        <SceneAudio scene={scene} skin={skin} fps={fps} durationInFrames={frames} muted={muted ?? project.audio?.muted} />
+        <SceneAudio scene={scene} skin={skin} fps={fps} durationInFrames={frames} muted={muted ?? project.audio?.muted} volume={project.audio?.sfxVolume ?? 0.9} isFirst={sceneIndex === 0} />
       </Sequence>
     );
     cursor += frames;
@@ -85,13 +86,29 @@ export const StyledVideo: React.FC<{project: Project; muted?: boolean}> = ({proj
   });
 
   const audio = project.audio;
-  const musicUrl = audio?.musicUrl;
+  const builtInTrack = musicTrackById(audio?.musicTrackId);
+  // الموسيقى المرفوعة بتتقدّم، وإلا تراك المكتبة الجاهزة.
+  const musicSrc = audio?.musicUrl ?? (builtInTrack ? staticFile(builtInTrack.file) : undefined);
   const voiceUrl = audio?.voiceUrl;
+  const total = totalSeconds(project);
+  const musicVolume = audio?.musicVolume ?? 0.8;
   return (
     <AbsoluteFill style={{backgroundColor: skin.bg}}>
       {sequences}
-      {musicUrl && !(muted ?? audio?.muted) ? (
-        <Audio src={musicUrl} volume={audio?.musicVolume ?? 0.15} loop />
+      {musicSrc && !(muted ?? audio?.muted) ? (
+        <Audio
+          src={musicSrc}
+          loop
+          volume={(frame) =>
+            musicGainAt({
+              seconds: frame / fps,
+              totalSeconds: total,
+              volume: musicVolume,
+              voiceSeconds: voiceUrl ? audio?.voiceSeconds : undefined,
+              ducking: audio?.ducking ?? true,
+            })
+          }
+        />
       ) : null}
       {voiceUrl && !(muted ?? audio?.muted) ? <Audio src={voiceUrl} volume={audio?.voiceVolume ?? 1} /> : null}
     </AbsoluteFill>

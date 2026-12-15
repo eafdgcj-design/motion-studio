@@ -1,12 +1,12 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import type {Project, Scene, Script} from '../../../src/schema/project';
 import {MUTQIN_STYLES, STYLE_META} from '../../../src/schema/project';
 import {fitScriptToStyle, scenesFromFittedScript} from '../../../src/schema/styleStructure';
 import {fileToDataUrl} from '../../lib/image';
-import {previewStyle} from '../../lib/stylePreview';
 import {SCRIPT_KIND_LABEL, generateScripts} from '../../lib/generator';
 import {generateWithGemini, isGeminiConfigured} from '../../lib/geminiClient';
-import {Button, Card, SectionTitle} from '../ui';
+import {Button, Card, GenerationProgress, SectionTitle} from '../ui';
+import {StyleMiniPreview} from '../StyleMiniPreview';
 
 type Props = {
   project: Project;
@@ -32,11 +32,14 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
   const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState<string[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   // الاسم المعروض لازم يطابق النمط اللي فعلاً بيتبعت للمولّد، مش أول نمط في القايمة.
   const style = MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
 
   const run = async (): Promise<void> => {
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setFailure('');
     try {
@@ -50,7 +53,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           : project.format.width > project.format.height
             ? 'landscape'
             : 'portrait';
-      const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target, aspect, language: 'ar'});
+      const live = await generateWithGemini({idea, styleId: project.styleId, durationSeconds: target, aspect, language: 'ar', signal: controller.signal});
       if (live.ok) {
         const fitted = live.scripts.map((script) => fitScriptToStyle(script, project.styleId, target));
         setScripts(fitted);
@@ -64,10 +67,12 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
         setFailure('المولّد رجع من غير سيناريوهات. جرّب تاني.');
         return;
       }
+      if (controller.signal.aborted) { setFailure('اتلغى التوليد. تقدر تعدّل الفكرة وتجرّب تاني.'); return; }
       setScripts([]);
       setSource(null);
       setFailure(`(${live.code}) ${live.message}`);
     } finally {
+      abortRef.current = null;
       setLoading(false);
       update((current) => ({...current, idea, targetSeconds: target}));
     }
@@ -129,10 +134,9 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
               className={`style-tile ${project.styleId === item.id ? 'selected' : ''}`}
               onClick={() => update((current) => ({...current, styleId: item.id}))}
             >
-              <div className="style-tile-preview" style={previewStyle(item.id)}>
-                <span>{item.tagline}</span>
-              </div>
+              <StyleMiniPreview styleId={item.id} name={item.name} />
               <strong>{item.name}</strong>
+              <span className="small">{item.tagline}</span>
             </button>
           ))}
         </div>
@@ -157,7 +161,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
         <div className="row" style={{marginTop: 10, gap: 8, flexWrap: 'wrap'}}>
           <span className="small">المدة:</span>
           {TARGETS.map((value) => (
-            <Button key={value} variant={target === value ? 'primary' : 'secondary'} small onClick={() => setTarget(value)}>
+            <Button key={value} variant={target === value ? 'primary' : 'secondary'} small onClick={() => { setTarget(value); update((current) => ({...current, targetSeconds: value})); }}>
               {value} ثانية
             </Button>
           ))}
@@ -171,7 +175,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           onChange={(event) => setIdea(event.target.value)}
         />
 
-        <div className="stack" style={{marginTop: 16, gap: 8}}>
+        {project.styleId !== 'typo' && project.styleId !== 'kinetic' ? (<div className="stack" style={{marginTop: 16, gap: 8}}>
           <strong style={{fontSize: 14}}>صور مشروعك (اختياري)</strong>
           <span className="small">ارفع لحد ٤ صور أو لقطات شاشة مرة واحدة، وإحنا نوزّعها على مشاهد العرض.</span>
           <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
@@ -207,7 +211,7 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
               </label>
             ) : null}
           </div>
-        </div>
+        </div>) : null}
 
         <div className="row" style={{marginTop: 16, gap: 8, flexWrap: 'wrap'}}>
           <Button variant="primary" onClick={() => void run()} disabled={loading || idea.trim().length < 3}>
@@ -215,6 +219,8 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
           </Button>
           <span className="small">الشكل: {style?.name ?? project.styleId}</span>
         </div>
+        {idea.trim().length < 3 ? <p className="small" style={{marginTop: 8}}>اكتب فكرتك في الخانة اللي فوق الأول، وبعدين الزر هيتفعّل.</p> : null}
+        {loading ? <GenerationProgress label="بنجهّز ٣ سيناريوهات على قالبك…" expected="عادةً من ١٠ لـ٣٠ ثانية" onCancel={() => abortRef.current?.abort()} /> : null}
 
         {failure ? (
           <div className="notice demo" style={{marginTop: 14}}>
@@ -280,9 +286,6 @@ export const IdeaStep: React.FC<Props> = ({project, update, apiKey, onOpenSettin
                 {project.scenes.length} مشاهد
               </p>
             </div>
-            <Button variant="secondary" small onClick={onNext}>
-              كمّل
-            </Button>
           </div>
         </Card>
       ) : null}

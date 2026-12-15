@@ -169,6 +169,7 @@ export const App: React.FC = () => {
     setToast(key.trim() ? 'اتحفظ المفتاح على الجهاز ده بس' : 'اتمسح المفتاح');
   };
 
+  useEffect(() => { window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior}); }, [route.name]);
   const navTo = (name: 'home' | 'projects' | 'settings' | 'styles'): void => setRoute({name} as Route);
 
   return (

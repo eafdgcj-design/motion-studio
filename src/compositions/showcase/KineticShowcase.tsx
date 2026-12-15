@@ -29,7 +29,9 @@ const OUT = Easing.bezier(0.16, 0.84, 0.24, 1);
 
 const chars = (text: string): number => [...text].length;
 /** عرض تقديري لنص عربي بخط IBM Plex Sans Arabic — يُستخدم لضبط المقاس على الكادر. */
-const estWidth = (text: string, size: number): number => chars(text) * size * 0.52;
+const estWidth = (text: string, size: number): number => chars(text) * size * 0.6;
+const fitSize = (text: string, base: number, available: number): number =>
+  Math.max(28, Math.min(base, available / Math.max(1, chars(text) * 0.6)));
 
 const MaskedLine: React.FC<{
   text: string;
@@ -43,6 +45,7 @@ const MaskedLine: React.FC<{
   <div
     style={{
       height: size * 1.34,
+      maxWidth: '100%',
       overflow: 'hidden',
       opacity,
       display: 'flex',
@@ -58,6 +61,7 @@ const MaskedLine: React.FC<{
         lineHeight: 1,
         letterSpacing,
         whiteSpace: 'nowrap',
+        paddingInline: size * 0.08,
         transform: `translateY(${(1 - progress) * size * 0.92}px)`,
       }}
     >
@@ -93,29 +97,30 @@ export const KineticShowcase: React.FC<KineticShowcaseProps> = ({
 
   // الكلمة البطلة: في الركن 76، ثم في القلب بمساحة نحو ثلثي العرض.
   const cornerSize = KINETIC.type.corner * s;
-  const heroFit = Math.min(((vertical ? 0.92 : 0.66) * W) / (chars(content.hero) * 0.52), 700 * s) * heroScale;
+  const heroFit = Math.min(((vertical ? 0.84 : 0.62) * W) / (chars(content.hero) * 0.6), 640 * s) * heroScale;
   const grow = interpolate(frame, [growStart, growStart + 12], [0, 1], {...CLAMP, easing: OUT});
   const heroSize = cornerSize + (heroFit - cornerSize) * grow;
   const widthB = estWidth(content.hero, heroFit);
   const rightA = W - margin;
   const rightB = W / 2 + widthB / 2;
-  const heroRight = rightA + (rightB - rightA) * grow;
+  const heroRightRaw = rightA + (rightB - rightA) * grow;
+  const heroRight = Math.min(W - margin * 0.7, Math.max(margin + estWidth(content.hero, heroSize), heroRightRaw));
   const heroWidth = estWidth(content.hero, heroSize);
 
-  const heroReveal = interpolate(frame, [0, revealFrames], [0, 1], {...CLAMP, easing: OUT});
+  const heroReveal = interpolate(frame, [0, revealFrames], [0.85, 1], {...CLAMP, easing: OUT});
   // نبضة واحدة عند المقطع المنبور: 108% في 3 إطارات ثم رجوع في 5.
-  const pulse = interpolate(frame, [growStart + 12, growStart + 15, growStart + 20], [1, 1.08, 1], CLAMP);
+  const pulse = interpolate(frame, [growStart + 12, growStart + 15, growStart + 20], [1, 1.04, 1], CLAMP);
   const heroScaleNow = (heroSize / cornerSize) * pulse;
 
   const whisperIn = interpolate(frame, [at(3.1), at(3.1) + revealFrames], [0, 1], {...CLAMP, easing: OUT});
   const whisperOut = interpolate(frame, [at(7.4), at(8.4)], [1, 0], CLAMP);
-  const whisperSize = KINETIC.type.supportMin * s;
+  const whisperSize = fitSize(content.whisper, KINETIC.type.supportMin * s, W - margin * 2);
   const lessonIn = interpolate(frame, [at(7.8), at(7.8) + revealFrames], [0, 1], {...CLAMP, easing: OUT});
   const lessonOut = interpolate(frame, [holdStart, holdStart + 8], [1, 0], CLAMP);
-  const lessonSize = KINETIC.type.supportMax * s;
+  const lessonSize = fitSize(content.lesson, KINETIC.type.supportMax * s, W - margin * 2);
 
   const silenceIn = interpolate(frame, [silenceStart + 4, silenceStart + 4 + revealFrames], [0, 1], {...CLAMP, easing: OUT});
-  const silenceSize = Math.min(KINETIC.type.supportMax * s * 1.15, (0.44 * W) / (chars(content.accent) * 0.52));
+  const silenceSize = fitSize(content.accent, KINETIC.type.supportMax * s * 1.15, W - margin * 2.4);
   const styleNameOpacity = interpolate(frame, [at(15.2), at(16.2)], [0, 1], CLAMP);
   const lineGrow = interpolate(frame, [silenceStart + 6, silenceStart + 26], [0, 1], {...CLAMP, easing: OUT});
 

@@ -1,5 +1,5 @@
 import React, {useCallback, useRef, useState} from 'react';
-import {Player} from '@remotion/player';
+import {Player, type PlayerRef} from '@remotion/player';
 import {Badge, Button, Card, SectionTitle} from './ui';
 import {SHOWCASES, showcaseSize} from '../../src/compositions/showcase/registry';
 import type {ShowcaseEntry, ShowcaseFormat} from '../../src/compositions/showcase/registry';
@@ -18,6 +18,7 @@ const StyleCard: React.FC<{entry: ShowcaseEntry; format: ShowcaseFormat}> = ({en
   const {width, height} = showcaseSize(format);
   const [state, setState] = useState<CardState>({stage: 'idle', progress: null});
   const abortRef = useRef<AbortController | null>(null);
+  const playerRef = useRef<PlayerRef>(null);
   const Component = entry.Component;
 
   const start = useCallback(async () => {
@@ -58,7 +59,7 @@ const StyleCard: React.FC<{entry: ShowcaseEntry; format: ShowcaseFormat}> = ({en
           <strong style={{fontSize: 18}}>{entry.name}</strong>
           <div className="small">{entry.tagline}</div>
         </div>
-        <Badge tone="ready">١٨ ثانية</Badge>
+        <Badge tone="ready">مشهد عرض</Badge>
       </div>
 
       <div
@@ -66,6 +67,7 @@ const StyleCard: React.FC<{entry: ShowcaseEntry; format: ShowcaseFormat}> = ({en
         style={{aspectRatio: `${width} / ${height}`, maxHeight: 460, margin: '0 auto'}}
       >
         <Player
+          ref={playerRef}
           component={Component}
           inputProps={{format}}
           durationInFrames={entry.durationInFrames}
@@ -75,12 +77,29 @@ const StyleCard: React.FC<{entry: ShowcaseEntry; format: ShowcaseFormat}> = ({en
           style={{width: '100%', height: '100%'}}
           controls
           loop
+          clickToPlay
           doubleClickToFullscreen
           acknowledgeRemotionLicense
+          numberOfSharedAudioTags={16}
+          initiallyMuted={false}
+          initialVolume={1}
+          initialFrame={30}
+          renderPlayPauseButton={({playing}) => (
+            <span role="img" aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'} title={playing ? 'إيقاف مؤقت' : 'تشغيل'} style={{fontSize: 18}}>{playing ? '❚❚' : '▶'}</span>
+          )}
+          renderFullscreenButton={({isFullscreen}) => (
+            <span role="img" aria-label={isFullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'} title={isFullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'} style={{fontSize: 16}}>⛶</span>
+          )}
+          renderMuteButton={({muted}) => (
+            <span role="img" aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'} title={muted ? 'تشغيل الصوت' : 'كتم الصوت'} style={{fontSize: 13, fontWeight: 700}}>{muted ? 'كتم' : 'صوت'}</span>
+          )}
         />
       </div>
 
       <div className="row" style={{marginTop: 12, gap: 8, flexWrap: 'wrap'}}>
+        <Button small variant="secondary" onClick={() => { playerRef.current?.unmute(); playerRef.current?.setVolume(1); playerRef.current?.play(); }}>
+          شغّل بالصوت
+        </Button>
         <Button small onClick={start} disabled={state.stage === 'rendering'}>
           {state.stage === 'rendering' ? 'بيترندر…' : 'صدّر مشهد العرض MP4'}
         </Button>
@@ -106,7 +125,7 @@ export const StyleGallery: React.FC = () => {
       <Card>
         <SectionTitle
           title="أنماط متقن"
-          subtitle="ستة أنماط من سلسلة «متقن»، كل واحد مشهد عرض ١٨ ثانية بنصوص وأرقام وحركة من الملف الأصلي. المعاينة هنا هي نفس الكومبوزيشن اللي بيتصدر."
+          subtitle="ستة قوالب بنفس الحركة والألوان اللي هتطلع في فيديوك. مدة فيديوك بتختارها بنفسك: ١٥ أو ٣٠ أو ٤٥ ثانية."
           badge={<Badge tone="ready">{SHOWCASES.length} أنماط</Badge>}
         />
         <div className="row" style={{gap: 8}}>

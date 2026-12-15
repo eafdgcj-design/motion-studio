@@ -13,6 +13,25 @@ export const Button: React.FC<ButtonProps> = ({variant = 'secondary', small = fa
   <button className={`btn ${variant} ${small ? 'small' : ''} ${className}`} {...rest} />
 );
 
+export const GenerationProgress: React.FC<{label: string; expected: string; onCancel?: () => void}> = ({label, expected, onCancel}) => {
+  const [elapsed, setElapsed] = React.useState(0);
+  React.useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="generation-progress" role="status" aria-live="polite">
+      <div className="row between" style={{gap: 10, flexWrap: 'wrap'}}>
+        <strong style={{fontSize: 14}}>{label}</strong>
+        <span className="small">{expected} · عدّى {elapsed} ثانية</span>
+      </div>
+      <div className="progress-track" aria-hidden="true"><div className="progress-fill indeterminate" /></div>
+      {onCancel ? <Button variant="ghost" small onClick={onCancel}>إلغاء</Button> : null}
+    </div>
+  );
+};
+
 export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;

@@ -7,7 +7,7 @@ import {audioUrl, saveAudioBlob} from '../../lib/audioLibrary';
 import {downloadJson, projectFileName} from '../../lib/download';
 import {generateVoiceoverBlob} from '../../lib/voiceover';
 import {RenderCard} from '../RenderCard';
-import {Button, Card, SectionTitle} from '../ui';
+import {Button, Card, GenerationProgress, SectionTitle} from '../ui';
 import {AudioSection} from './AudioSection';
 
 type Props = {
@@ -25,6 +25,7 @@ const VolumeSlider: React.FC<{label: string; value: number; onChange: (value: nu
   <label className="small" style={{display: 'flex', alignItems: 'center', gap: 10}}>
     {label}
     <input
+      aria-label={label}
       type="range"
       min={0}
       max={100}
@@ -46,6 +47,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceDone, setVoiceDone] = useState<string | null>(null);
   const playerRef = useRef<HTMLAudioElement | null>(null);
+  const voiceAbortRef = useRef<AbortController | null>(null);
   const fileName = projectFileName(project.name, project.id);
   const command = `npm run render:project -- ${fileName}`;
   const style =
@@ -61,7 +63,14 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
+  const pausePreview = (): void => { window.dispatchEvent(new Event('motion:pause-preview')); };
+  const selectTrack = (patch: Partial<AudioSettings>): void => {
+    const y = window.scrollY;
+    setAudio(patch);
+    requestAnimationFrame(() => window.scrollTo({top: y, behavior: 'instant' as ScrollBehavior}));
+  };
   const previewTrack = (trackId: string, file: string): void => {
+    pausePreview();
     if (playingTrack === trackId) {
       playerRef.current?.pause();
       setPlayingTrack(null);
@@ -77,13 +86,15 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
   };
 
   const generateVoice = async (): Promise<void> => {
+    const controller = new AbortController();
+    voiceAbortRef.current = controller;
     setVoiceBusy(true);
     setVoiceError(null);
     setVoiceDone(null);
     try {
-      const result = await generateVoiceoverBlob(project, audio.voiceName);
+      const result = await generateVoiceoverBlob(project, audio.voiceName, controller.signal);
       if (!result.ok) {
-        setVoiceError(result.message);
+        setVoiceError(controller.signal.aborted ? 'اتلغى توليد التعليق.' : result.message);
         return;
       }
       const item = await saveAudioBlob(result.blob, `تعليق مصري — ${project.name}.wav`, 'voice');
@@ -93,6 +104,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
     } catch (error) {
       setVoiceError(error instanceof Error ? error.message : 'توليد التعليق فشل، جرب تاني.');
     } finally {
+      voiceAbortRef.current = null;
       setVoiceBusy(false);
     }
   };
@@ -139,7 +151,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
             <span className="small">
               وشوشات انتقال، بوب مع كل نقطة، ورايزر قبل زر الدعوة — متزامنة مع حركة قالبك.
             </span>
-            <VolumeSlider label="المستوى" value={audio.sfxVolume} onChange={(value) => setAudio({sfxVolume: value})} />
+            <VolumeSlider label="مستوى مؤثرات الحركة" value={audio.sfxVolume} onChange={(value) => setAudio({sfxVolume: value})} />
           </div>
 
           <div className="stack" style={{gap: 10}}>
@@ -164,7 +176,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
                       <Button
                         variant={selected ? 'primary' : 'secondary'}
                         small
-                        onClick={() => setAudio({musicTrackId: track.id, musicId: null, musicUrl: undefined})}
+                        onClick={() => selectTrack({musicTrackId: track.id, musicId: null, musicUrl: undefined})}
                       >
                         {selected ? 'مستخدم' : 'استخدم'}
                       </Button>
@@ -177,7 +189,7 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
                 <Button
                   variant={audio.musicTrackId === 'none' && !audio.musicId ? 'primary' : 'ghost'}
                   small
-                  onClick={() => setAudio({musicTrackId: 'none', musicId: null, musicUrl: undefined})}
+                  onClick={() => selectTrack({musicTrackId: 'none', musicId: null, musicUrl: undefined})}
                 >
                   بدون موسيقى
                 </Button>
@@ -187,10 +199,11 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
             <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
               <input
                 type="checkbox"
+                disabled={!audio.voiceEnabled}
                 checked={audio.ducking}
                 onChange={(event) => setAudio({ducking: event.target.checked})}
               />
-              وطّي الموسيقى تلقائيًا أثناء التعليق الصوتي
+              وطّي الموسيقى تلقائيًا أثناء التعليق الصوتي{audio.voiceEnabled ? '' : ' (فعّل التعليق الصوتي الأول)'}
             </label>
           </div>
 
@@ -236,20 +249,20 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
             </span>
             {audio.voiceEnabled ? (
               <>
-                <div className="row" style={{gap: 6, flexWrap: 'wrap'}}>
+                <div className="voice-grid">
                   {VOICE_OPTIONS.map((voice) => (
-                    <Button
+                    <button
                       key={voice.id}
-                      variant={audio.voiceName === voice.id ? 'primary' : 'secondary'}
-                      small
-                      title={voice.hint}
+                      type="button"
+                      className={`voice-card ${audio.voiceName === voice.id ? 'selected' : ''}`}
+                      aria-pressed={audio.voiceName === voice.id}
                       onClick={() => setAudio({voiceName: voice.id})}
                     >
-                      {voice.title}
-                    </Button>
+                      <strong>{voice.title}</strong>
+                      <span className="small">{voice.hint}</span>
+                    </button>
                   ))}
                 </div>
-                <span className="small">{VOICE_OPTIONS.find((voice) => voice.id === audio.voiceName)?.hint}</span>
                 <div className="row" style={{gap: 8, flexWrap: 'wrap'}}>
                   <Button variant="primary" small onClick={() => void generateVoice()} disabled={voiceBusy}>
                     {voiceBusy ? 'بيولّد التعليق…' : audio.voiceId ? 'ولّد التعليق من جديد' : 'ولّد التعليق الصوتي'}
@@ -264,9 +277,10 @@ export const ExportStep: React.FC<Props> = ({project, update}) => {
                     </Button>
                   ) : null}
                 </div>
+                {voiceBusy ? <GenerationProgress label="بنولّد التعليق الصوتي بالمصري…" expected="عادةً من ١٠ لـ٣٠ ثانية" onCancel={() => voiceAbortRef.current?.abort()} /> : null}
                 {voiceError ? <span className="small" style={{color: '#ff8080'}}>{voiceError}</span> : null}
                 {voiceDone ? <span className="small">{voiceDone}</span> : null}
-                {audio.voiceUrl ? <audio controls src={audio.voiceUrl} style={{width: '100%'}} /> : null}
+                {audio.voiceUrl ? <audio controls src={audio.voiceUrl} style={{width: '100%'}} onPlay={pausePreview} aria-label="استماع للتعليق الصوتي" /> : null}
                 <VolumeSlider label="مستوى التعليق" value={audio.voiceVolume} onChange={(value) => setAudio({voiceVolume: value})} />
                 <label className="small" style={{display: 'flex', alignItems: 'center', gap: 8}}>
                   <input
