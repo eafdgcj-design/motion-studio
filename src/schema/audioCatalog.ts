@@ -14,6 +14,12 @@ export type MusicTrack = {
   file: string;
   seconds: number;
   bpm: number;
+  /**
+   * بداية شبكة الإيقاع بالثواني: التراكات مولّدة عندنا والبيت الأول
+   * عند صفر بالتصميم (scripts/generate-audio.py)، والأوفست ده تعويض
+   * تأخير ترميز MP3 وتلاشي اللوب المقاس على الملفات (~٢٠ms).
+   */
+  beatOffsetSeconds: number;
   /** الأنماط اللي التراك ده أنسب لها (الأول هو الافتراضي للنمط). */
   styles: StyleId[];
 };
@@ -26,6 +32,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/upbeat-corporate.mp3',
     seconds: 17.1,
     bpm: 112,
+    beatOffsetSeconds: 0.02,
     styles: ['bento', 'modern'],
   },
   {
@@ -35,6 +42,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/energetic-pop.mp3',
     seconds: 15,
     bpm: 128,
+    beatOffsetSeconds: 0.02,
     styles: ['typo', 'kinetic'],
   },
   {
@@ -44,6 +52,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/warm-story.mp3',
     seconds: 22.9,
     bpm: 84,
+    beatOffsetSeconds: 0.02,
     styles: ['paper'],
   },
   {
@@ -53,6 +62,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/chill-lofi.mp3',
     seconds: 12.6,
     bpm: 76,
+    beatOffsetSeconds: 0.02,
     styles: ['doodle'],
   },
   {
@@ -62,6 +72,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/minimal-glass.mp3',
     seconds: 20.9,
     bpm: 92,
+    beatOffsetSeconds: 0.02,
     styles: ['glass', 'cinematic'],
   },
   {
@@ -71,12 +82,31 @@ export const MUSIC_TRACKS: MusicTrack[] = [
     file: 'audio/music/documentary-pulse.mp3',
     seconds: 19.2,
     bpm: 100,
+    beatOffsetSeconds: 0.02,
     styles: ['map'],
   },
 ];
 
 export const musicTrackById = (id: string | null | undefined): MusicTrack | null =>
   MUSIC_TRACKS.find((track) => track.id === id) ?? null;
+
+/**
+ * سناب لحظة على أقرب بيت في شبكة الموسيقى لو قريبة كفاية: الانتقالات
+ * ودخول العناصر بيضربوا على الإيقاع بدل أوقات حسابية، بس من غير ما
+ * نزحزح المشهد أكتر من سماحية صغيرة عشان تزامن الكلام ميتكسرش.
+ * بره السماحية بترجع اللحظة زي ما هي.
+ */
+export const snapToBeat = (
+  seconds: number,
+  track: Pick<MusicTrack, 'bpm' | 'beatOffsetSeconds'>,
+  toleranceSeconds = 0.22,
+): number => {
+  if (!track.bpm || track.bpm <= 0) return seconds;
+  const beat = 60 / track.bpm;
+  const offset = track.beatOffsetSeconds ?? 0;
+  const nearest = offset + Math.round((seconds - offset) / beat) * beat;
+  return Math.abs(nearest - seconds) <= toleranceSeconds ? Math.max(0, nearest) : seconds;
+};
 
 /** التراك الافتراضي المقترح لكل نمط. */
 export const defaultTrackForStyle = (styleId: StyleId): MusicTrack =>

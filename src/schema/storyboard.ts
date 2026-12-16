@@ -175,6 +175,14 @@ export const SFX_CUES = [
 ] as const;
 export type SfxCue = (typeof SFX_CUES)[number];
 
+/**
+ * أنواع الهوك: أول بيت لازم يوقف الإصبع في أول ثانيتين — سؤال يلمس
+ * المشاهد، رقم صادم من الفكرة، نتيجة مرغوبة، أو وجع حقيقي بيحسه.
+ * المخرج (Gemini) بيختار النوع حسب الفكرة، والمحرر يقدر يبدّله.
+ */
+export const HOOK_KINDS = ['question', 'number', 'result', 'pain'] as const;
+export type HookKind = (typeof HOOK_KINDS)[number];
+
 export type StoryboardItem = {label: string; value?: string; note?: string};
 
 export type StoryboardBeat = {
@@ -197,6 +205,13 @@ export type StoryboardBeat = {
   sfx: SfxCue;
   /** صورة من صور المشروع المرفوعة (project.images) — غايبة = placeholder مصمم. */
   imageIndex?: number;
+  /** نوع الهوك — أول بيت بس، وبيقود معالجة الافتتاح في الرندرر. */
+  hookKind?: HookKind;
+  /**
+   * نص الهوك اللي بيظهر كبير من أول فريم — أول بيت بس. افتراضيًا هو
+   * الـheadline نفسه، والمخرج/المستخدم يقدروا يخلوه أقصر وأقوى منه.
+   */
+  hookText?: string;
   /** تخطيط مفضّل (LAYOUT_VARIANTS) — غايب = اختيار seeded من المحتوى. */
   layout?: string;
   /** وزن الأهمية النسبي 0.5..2 — بيأثر على توزيع المدة. */
@@ -293,6 +308,22 @@ const DEFAULT_SFX: Record<VisualType, SfxCue> = {
   slider: 'whoosh',
   spotlight: 'riser',
   cta: 'chime',
+};
+
+/**
+ * استنتاج نوع الهوك من نصه لو الموديل مبعتوش: سؤال فيه «؟» أو بيبدأ
+ * بأداة استفهام، رقم لو فيه عدد/نسبة، وجع لو فيه كلمات ألم/تعب
+ * شائعة، وغير كده نتيجة. الاستنتاج تقريبي وهدفه معالجة الافتتاح بس.
+ */
+const PAIN_WORDS = /(تعب|زهق|ملل|مشكلة|ضايع|بيضيع|خسارة|غالي|صعب|لف|دوخة|وجع|ألم|فشل|بيبوظ|مكسور|بطيء|زحمة)/;
+export const inferHookKind = (text: string, bigValue = ''): HookKind => {
+  const value = clean(text);
+  if (/[؟?]/.test(value) || /^(ليه|إزاي|ازاي|إمتى|امتى|مين|فين|إيه|ايه|هل|كام)\b/.test(value)) {
+    return 'question';
+  }
+  if (/\d|[٠-٩]/.test(`${value} ${bigValue}`)) return 'number';
+  if (PAIN_WORDS.test(value)) return 'pain';
+  return 'result';
 };
 
 const fitItems = (raw: unknown): StoryboardItem[] => {
@@ -578,6 +609,16 @@ export const fitStoryboard = (
         sfx: oneOf(entry.sfx, SFX_CUES) ?? DEFAULT_SFX[visual],
         weight: clampWeight(entry.weight),
         seconds: 0, // بتتحسب تحت بعد ما كل البيتز تتجمع
+        // الهوك لأول بيت بس: نصه الافتراضي هو العنوان، ونوعه بيُستنتج
+        // من النص لو الموديل مبعتوش — فأي ستوري بورد قديم بياخد هوك.
+        ...(isFirst && !isLast
+          ? {
+              hookText: clampText(entry.hookText, HEADLINE_MAX) || headline,
+              hookKind:
+                oneOf(entry.hookKind, HOOK_KINDS) ??
+                inferHookKind(clampText(entry.hookText, HEADLINE_MAX) || headline, bigValue),
+            }
+          : {}),
         ...(imageIndex !== undefined ? {imageIndex} : {}),
         ...(layout ? {layout} : {}),
       });

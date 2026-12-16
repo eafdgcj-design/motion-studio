@@ -1,4 +1,4 @@
-import type {TransitionKind, VisualType} from '../../src/schema/storyboard';
+import type {HookKind, TransitionKind, VisualType} from '../../src/schema/storyboard';
 import {TRANSITIONS, VISUAL_TYPES} from '../../src/schema/storyboard';
 
 /** أسماء عربية لأنواع الفيجوال في محرر الستوري بورد — وصف للي هيظهر فعلًا. */
@@ -52,3 +52,11 @@ export const IMAGE_VISUALS: ReadonlySet<VisualType> = new Set([
   'spotlight',
   'stars',
 ]);
+
+/** أسماء عربية لأنواع الهوك في محرر الستوري بورد. */
+export const HOOK_LABELS: Record<HookKind, {name: string; hint: string}> = {
+  question: {name: 'سؤال يلمس المشاهد', hint: 'سؤال بيخلي اللي بيقلّب يقف ويجاوب في دماغه'},
+  number: {name: 'رقم صادم', hint: 'رقم أو نسبة من الفكرة نفسها، من غير اختراع'},
+  result: {name: 'النتيجة المرغوبة', hint: 'اللي المشاهد هيكسبه، من أول فريم'},
+  pain: {name: 'الوجع الحقيقي', hint: 'المشكلة اللي بيحسها كل يوم، بصياغة حادة'},
+};

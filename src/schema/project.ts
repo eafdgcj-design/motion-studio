@@ -90,6 +90,12 @@ export type AudioSettings = {
   voiceSpeed: number;
   /** لو التعليق أطول من الفيديو، الفيديو بيتمدّ عليه. */
   extendToVoice: boolean;
+  /** كابشن كلمة-كلمة على الشاشة (كاراوكي) — افتراضيًا شغال. */
+  captionsEnabled?: boolean;
+  /** مقاس الكابشن. */
+  captionSize?: 'medium' | 'large';
+  /** لون تلوين الكلمة الحالية: لون النمط، أبيض، أو أصفر سوشيال. */
+  captionColor?: 'accent' | 'white' | 'yellow';
   /** رابط تشغيل مؤقت (blob) — بيتحسب من المكتبة وقت الفتح، مش بيتحفظ. */
   musicUrl?: string;
   voiceUrl?: string;
@@ -110,6 +116,9 @@ export const DEFAULT_AUDIO: AudioSettings = {
   voiceVolume: 1,
   voiceSpeed: 1.05,
   extendToVoice: true,
+  captionsEnabled: true,
+  captionSize: 'large',
+  captionColor: 'accent',
 };
 
 export type ProjectFormat = {

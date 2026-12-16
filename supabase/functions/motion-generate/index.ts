@@ -195,12 +195,13 @@ ${lines.join('\n')}
 - photo: صورة مرفوعة هي البطل — بس لو فيه صور مرفوعة ومعاها imageIndex.
 - logo: اللوجو المرفوع هو البطل (غالبًا أول أو آخر بيت) — بس لو فيه صور ومعاها imageIndex.
 - cta: آخر بيت دايمًا، دعوة واحدة واضحة ووسيلة التواصل في subline لو موجودة في الفكرة.
+- أول بيت هو الهوك ولازم يوقف الإصبع في أول ثانيتين: حط فيه "hookKind" واحد من question (سؤال يلمس المشاهد)، number (رقم/نسبة صادمة من الفكرة بس)، result (النتيجة اللي المشاهد عايزها)، pain (الوجع/المشكلة اللي بيحسها)، وحط "hookText" نص الهوك الكبير اللي هيظهر من أول فريم (٤٢ حرف كحد أقصى، أقصر وأقوى من headline أو زيه، وفيه حاجة محددة من الفكرة: مكان أو رقم أو خدمة — ممنوع العموميات زي "الحل اللي بتدور عليه"). نوّع hookKind بين السيناريوهات التلاتة. باقي البيتز من غير hookKind وhookText خالص.
 كل بيت فيه: purpose وظيفته في الحكاية بكلمتين، spoken سطر التعليق الصوتي بالمصري زي ما هيتقال بالظبط (جملة طبيعية كاملة حوالي ${spokenChars} حرف، مش تكرار لعنوان الشاشة)، headline عنوان الشاشة القصير (٤٢ حرف كحد أقصى)، subline سطر توضيحي (٦٠ حرف كحد أقصى)، visual، items لحد ٤ عناصر (label ٣٤ حرف، value ١٦، note ٤٠؛ وvalue/note فاضيين "" لو مش لازمين)، bigValue الرقم الكبير في stat-counter وchart-bars وفاضي "" في غيرهم، emphasis كلمة واحدة من headline تتأكد بصريًا، motion وtransition وsfx يناسبوا الفيجوال والمحتوى، وweight من 0.5 لـ2 حسب أهمية البيت ووقته.
 - نوّع الفيجوالز بين البيتز، وبين السيناريوهات التلاتة: كل سيناريو تسلسل فيجوالز مختلف عن التانيين، ومتكررش نفس الفيجوال في بيتين ورا بعض إلا لو المحتوى بيفرضه.
 - "transition" هو انتقال دخول البيت من اللي قبله، واختاره حسب معنى البيت وإيقاعه مش بنمط ثابت: أول بيت دايمًا "none" لأنه الافتتاحية. مجموعة النمط الحالي هي: ${transitionPoolForStyle(styleId).join(', ')} — اختار منها بس، ومتستخدمش انتقال براها. معاني الانتقالات: blur ذوبان زجاجي ناعم للهدوء والفخامة، sweep لمعة بتمسح الشاشة وتكشف منتج أو نتيجة، zoom تقريب للتركيز على عنصر أو رقم مهم، fade تلاشي هادي لبيت تأملي أو ختامي، cut قطع حاد فوري على ضربة أو تصعيد سريع، shape أشكال بتغطي الشاشة وتكشف فكرة جديدة أو قلبة في المعنى، push المشهد الجديد بيزق القديم للتصعيد والتتابع السريع، wipe مسح سريع للانتقال لخطوة تالية، shuffle خلط كروت لما خيارات أو مزايا جديدة بتدخل وتترتب. الإيقاع السريع والضربات يناسبهم cut وpush وshape، والهادي الفاخر يناسبه blur وsweep وfade، ودخول كروت/خيارات جديدة يناسبه shuffle. متكررش نفس الانتقال ٣ مرات ورا بعض أبدًا، وتجنب تكراره في بيتين ورا بعض طول ما تقدر. وطابِق "sfx" مع الانتقال لما ينفع: sweep مع sweep، وcut-hit مع cut، وshuffle مع shuffle، وwhoosh-soft للانتقالات الناعمة، وwhoosh-fast للسريعة، وwhoosh-deep للضخمة.
 - ممنوع اختراع أرقام أو أسعار أو مسافات مش في الفكرة، في bigValue وitems كمان؛ لو مفيش رقم حقيقي في الفكرة متستخدمش stat-counter ولا chart-bars.${imageBrief}
 "visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, photo, offer, stars, phone, logo, countdown, slider, spotlight, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: none, fade, blur, sweep, wipe, push, zoom, cut, shape, shuffle (ومن مجموعة النمط الحالي بس زي ما اتقال فوق، وأول بيت none). "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, sweep, whoosh-soft, whoosh-fast, whoosh-deep, shuffle, cut-hit, none.
-رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","spoken":"...","headline":"...","subline":"...","visual":"hero-word",${imageCount > 0 ? '"imageIndex":0,' : ''}"items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
+رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","hookKind":"question","hookText":"...","spoken":"...","headline":"...","subline":"...","visual":"hero-word",${imageCount > 0 ? '"imageIndex":0,' : ''}"items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
 "kind" واحد من: commercial, story, creative.`;
 };
 
@@ -259,6 +260,16 @@ const DEFAULT_SFX: Record<string, string> = {
   'map-route': 'pin', 'card-stack': 'pop', 'chart-bars': 'tick', quote: 'shimmer', cta: 'chime',
   photo: 'shimmer', offer: 'impact', stars: 'chime', phone: 'click', logo: 'shimmer',
   countdown: 'tick', slider: 'whoosh', spotlight: 'riser',
+};
+
+const HOOK_KINDS = ['question', 'number', 'result', 'pain'];
+const PAIN_WORDS = /(تعب|زهق|ملل|مشكلة|ضايع|بيضيع|خسارة|غالي|صعب|لف|دوخة|وجع|ألم|فشل|بيبوظ|مكسور|بطيء|زحمة)/;
+const inferHookKind = (text: string, bigValue = ''): string => {
+  const value = typeof text === 'string' ? text.trim() : '';
+  if (/[؟?]/.test(value) || /^(ليه|إزاي|ازاي|إمتى|امتى|مين|فين|إيه|ايه|هل|كام)\b/.test(value)) return 'question';
+  if (/\d|[٠-٩]/.test(`${value} ${bigValue}`)) return 'number';
+  if (PAIN_WORDS.test(value)) return 'pain';
+  return 'result';
 };
 
 const oneOf = (value: unknown, allowed: string[]): string | null =>
@@ -365,6 +376,14 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
       headline,
       subline,
       visual,
+      ...(isFirst && !isLast
+        ? {
+            hookText: clampText(entry.hookText, 42) || headline,
+            hookKind:
+              oneOf(entry.hookKind, HOOK_KINDS) ??
+              inferHookKind(clampText(entry.hookText, 42) || headline, bigValue),
+          }
+        : {}),
       ...(imageIndex !== null ? {imageIndex} : {}),
       items,
       bigValue,
@@ -572,6 +591,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
                                 type: 'OBJECT',
                                 properties: {
                                   purpose: {type: 'STRING'},
+                                  hookKind: {type: 'STRING', enum: ['question', 'number', 'result', 'pain']},
+                                  hookText: {type: 'STRING'},
                                   spoken: {type: 'STRING'},
                                   headline: {type: 'STRING'},
                                   subline: {type: 'STRING'},

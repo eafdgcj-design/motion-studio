@@ -1,14 +1,14 @@
 import React, {useState} from 'react';
 import type {Project, Scene, SceneType} from '../../../src/schema/project';
 import {SCENE_TYPE_META, createId} from '../../../src/schema/project';
-import type {Storyboard, StoryboardBeat, TransitionKind, VisualType} from '../../../src/schema/storyboard';
+import type {HookKind, Storyboard, StoryboardBeat, TransitionKind, VisualType} from '../../../src/schema/storyboard';
 import {
   defaultsForVisual,
   retimeStoryboard,
   storyboardFromScript,
   transitionPoolForStyle,
 } from '../../../src/schema/storyboard';
-import {IMAGE_VISUALS, TRANSITION_LABELS, TRANSITION_OPTIONS, VISUAL_LABELS, VISUAL_OPTIONS} from '../../lib/visuals';
+import {HOOK_LABELS, IMAGE_VISUALS, TRANSITION_LABELS, TRANSITION_OPTIONS, VISUAL_LABELS, VISUAL_OPTIONS} from '../../lib/visuals';
 import {fileToDataUrl} from '../../lib/image';
 import {Button, Card, Field, SectionTitle} from '../ui';
 
@@ -331,6 +331,36 @@ export const StoryboardStep: React.FC<Props> = ({project, update, onSeek}) => {
 
                 {open ? (
                   <div className="beat-fields">
+                    {index === 0 ? (
+                      <>
+                        <Field
+                          label="نص الهوك (أول ثانيتين)"
+                          hint="ده اللي بيظهر كبير من أول فريم عشان يوقف الإصبع. خليه أقصر وأقوى حاجة في الفيديو."
+                        >
+                          <input
+                            className="input"
+                            value={beat.hookText ?? beat.headline}
+                            maxLength={60}
+                            onChange={(event) =>
+                              patchBeat(beat.id, {hookText: event.target.value, headline: event.target.value})
+                            }
+                          />
+                        </Field>
+                        <Field label="نوع الهوك" hint={HOOK_LABELS[beat.hookKind ?? 'question'].hint}>
+                          <select
+                            className="select"
+                            value={beat.hookKind ?? 'question'}
+                            onChange={(event) => patchBeat(beat.id, {hookKind: event.target.value as HookKind})}
+                          >
+                            {(Object.keys(HOOK_LABELS) as HookKind[]).map((kind) => (
+                              <option key={kind} value={kind}>
+                                {HOOK_LABELS[kind].name}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                      </>
+                    ) : null}
                     <Field label="العنوان على الشاشة" hint="قصير وواضح — ده اللي العين بتقراه الأول.">
                       <input
                         className="input"

@@ -17,7 +17,8 @@ import {beatSeed, layoutForBeat, storyboardSeconds} from '../../schema/storyboar
 import type {LayoutVariant} from '../../schema/storyboard';
 import {skinFor, type Skin} from '../scenes/skins';
 import {ensureFonts} from '../fonts';
-import {musicGainAt, musicTrackById} from '../../schema/audioCatalog';
+import {musicGainAt, musicTrackById, snapToBeat} from '../../schema/audioCatalog';
+import {captionChunkAt, captionChunks, captionWords} from '../../schema/captions';
 import type {SoundName} from '../scenes/sceneAudio';
 
 ensureFonts();
@@ -60,6 +61,10 @@ type Ctx = {
   /** صورة البيت من صور المشروع، لو موجودة. */
   image?: string;
   boardTitle: string;
+  /** فريمات دخول العناصر بعد السناب على إيقاع الموسيقى (نسبية لبداية البيت). */
+  itemStarts?: number[];
+  /** أول بيت: هوك يوقف الإصبع — النص حاضر من أول فريم بضربة حركة. */
+  hook?: boolean;
 };
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
@@ -173,8 +178,13 @@ const itemStep = (beat: StoryboardBeat, dur: number): number => {
   const room = (dur * 0.6 - ITEM_BASE) / (count - 1);
   return Math.max(4, Math.min(preferred, room));
 };
-const itemStart = (beat: StoryboardBeat, index: number, dur: number): number =>
-  Math.round(ITEM_BASE + index * itemStep(beat, dur));
+const itemStart = (
+  beat: StoryboardBeat,
+  index: number,
+  dur: number,
+  ctx?: Pick<Ctx, 'itemStarts'>,
+): number =>
+  ctx?.itemStarts?.[index] ?? Math.round(ITEM_BASE + index * itemStep(beat, dur));
 
 /** فريم ضغطة زر الـCTA — الرسم والصوت متفقين عليه. */
 const pressFrame = (dur: number): number =>
@@ -925,7 +935,7 @@ const Checklist: React.FC<{ctx: Ctx}> = ({ctx}) => {
         }
       >
         {items.map((item, i) => {
-          const start = itemStart(beat, i, dur);
+          const start = itemStart(beat, i, dur, ctx);
           const p = springP(frame, fps, start, SNAPPY);
           const draw = easeP(frame, start + 6, start + 22);
           const checkDraw = easeP(frame, start + 13, start + 24);
@@ -1024,13 +1034,13 @@ const Comparison: React.FC<{ctx: Ctx}> = ({ctx}) => {
     : values[0] !== null && values[1] !== null
       ? values[1] >= values[0] ? 1 : 0
       : 1;
-  const vs = springP(frame, fps, itemStart(beat, 1, dur) + 8, POP);
+  const vs = springP(frame, fps, itemStart(beat, 1, dur, ctx) + 8, POP);
   return (
     <div style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 56 * s}}>
       <Header ctx={ctx} align="center" />
       <div style={{position: 'relative', display: 'flex', gap: 30 * s, alignItems: 'stretch'}}>
         {pair.map((item, i) => {
-          const start = itemStart(beat, i, dur);
+          const start = itemStart(beat, i, dur, ctx);
           const p = springP(frame, fps, start, SNAPPY);
           const isWinner = i === winner;
           const settle = easeP(frame, start + 16, start + 34);
@@ -1120,7 +1130,7 @@ const Comparison: React.FC<{ctx: Ctx}> = ({ctx}) => {
           </div>
         ) : null}
       </div>
-      <Chips ctx={ctx} items={items.slice(2)} delay={itemStart(beat, 2, dur)} />
+      <Chips ctx={ctx} items={items.slice(2)} delay={itemStart(beat, 2, dur, ctx)} />
     </div>
   );
 };
@@ -1228,7 +1238,7 @@ const MapRoute: React.FC<{ctx: Ctx}> = ({ctx}) => {
         </svg>
         {items.map((item, i) => {
           const point = chipPoint(i);
-          const p = springP(frame, fps, itemStart(beat, i, dur), POP);
+          const p = springP(frame, fps, itemStart(beat, i, dur, ctx), POP);
           const isEnd = i === items.length - 1;
           return (
             <div
@@ -1273,7 +1283,7 @@ const CardStack: React.FC<{ctx: Ctx}> = ({ctx}) => {
       <Header ctx={ctx} />
       <div style={{position: 'relative', width: '100%', height: totalH * s}}>
         {items.map((item, i) => {
-          const start = itemStart(beat, i, dur);
+          const start = itemStart(beat, i, dur, ctx);
           const p = springP(frame, fps, start, SNAPPY);
           const isFront = i === items.length - 1;
           const tilt = (i - (items.length - 1) / 2) * 1.7;
@@ -1384,7 +1394,7 @@ const ChartBars: React.FC<{ctx: Ctx}> = ({ctx}) => {
           }}
         >
           {items.map((item, i) => {
-            const start = itemStart(beat, i, dur);
+            const start = itemStart(beat, i, dur, ctx);
             const grow = springP(frame, fps, start, {damping: 24, stiffness: 120, mass: 1});
             const ratio = parsed[i] !== null
               ? Math.max(0.1, Math.abs(parsed[i] as number) / max)
@@ -1444,7 +1454,7 @@ const ChartBars: React.FC<{ctx: Ctx}> = ({ctx}) => {
         />
         <div style={{display: 'flex', gap: 34 * s, padding: `${20 * s}px ${18 * s}px 0`}}>
           {items.map((item, i) => {
-            const labelIn = easeP(frame, itemStart(beat, i, dur) + 6, itemStart(beat, i, dur) + 20);
+            const labelIn = easeP(frame, itemStart(beat, i, dur, ctx) + 6, itemStart(beat, i, dur, ctx) + 20);
             return (
               <div
                 key={i}
@@ -1461,7 +1471,7 @@ const ChartBars: React.FC<{ctx: Ctx}> = ({ctx}) => {
         </div>
       </div>
       {beat.bigValue ? (
-        <div style={{textAlign: 'center', opacity: easeP(frame, itemStart(beat, items.length, dur), itemStart(beat, items.length, dur) + 16)}}>
+        <div style={{textAlign: 'center', opacity: easeP(frame, itemStart(beat, items.length, dur, ctx), itemStart(beat, items.length, dur, ctx) + 16)}}>
           <Ltr
             style={{
               fontSize: fitLine(beat.bigValue, 84, 700, 40) * s, fontWeight: 700,
@@ -1892,7 +1902,7 @@ const Phone: React.FC<{ctx: Ctx}> = ({ctx}) => {
             دوّر هنا…
           </div>
           {rows.map((item, i) => {
-            const p = springP(frame, fps, itemStart(beat, i, ctx.dur) + 8, SNAPPY);
+            const p = springP(frame, fps, itemStart(beat, i, ctx.dur, ctx) + 8, SNAPPY);
             return (
               <div
                 key={i}
@@ -2257,9 +2267,20 @@ const BeatAudio: React.FC<{
   volume: number;
   layout: string;
   seed: number;
-}> = ({beat, dur, muted, volume, layout, seed}) => {
+  itemStarts?: number[];
+  isHook?: boolean;
+}> = ({beat, dur, muted, volume, layout, seed, itemStarts, isHook}) => {
   if (muted || volume <= 0) return null;
   const cues: Array<{sound: SoundName; frame: number; gain: number}> = [];
+  if (isHook) {
+    // ضربة الهوك من أول فريم: صوت يوقف الإصبع مع النص الحاضر فورًا.
+    cues.push({
+      sound: layout === 'kinetic' ? 'cut-hit' : layout === 'glass' ? 'sweep' : 'impact',
+      frame: 0,
+      gain: 0.85,
+    });
+    cues.push({sound: 'impact', frame: 2, gain: 0.45});
+  }
   if (beat.sfx && beat.sfx !== 'none') {
     const sound = KNOWN_SFX.includes(beat.sfx as SoundName)
       ? (beat.sfx as SoundName)
@@ -2296,7 +2317,7 @@ const BeatAudio: React.FC<{
     for (let i = 0; i < count; i += 1) {
       cues.push({
         sound: itemSound(i),
-        frame: itemStart(beat, i, dur) + (beat.visual === 'checklist' ? 13 : 2),
+        frame: itemStart(beat, i, dur, {itemStarts}) + (beat.visual === 'checklist' ? 13 : 2),
         gain: 0.38,
       });
     }
@@ -2380,11 +2401,16 @@ const BeatView: React.FC<{
   /** انتقال المشهد الجاي — بيقود حركة خروج المشهد ده في آخر فريماته. */
   nextTransition: TransitionKind;
   overlapOut: number;
-}> = ({beat, index, total, skin, fps, dur, s, isLast, images, boardTitle, overlapIn, nextTransition, overlapOut}) => {
+  itemStarts?: number[];
+  captionsOn?: boolean;
+}> = ({beat, index, total, skin, fps, dur, s, isLast, images, boardTitle, overlapIn, nextTransition, overlapOut, itemStarts, captionsOn}) => {
   const rawFrame = useCurrentFrame();
   // محتوى المشهد بيبدأ حركته عند حدّه الحقيقي، والتداخل اللي قبله
   // للانتقال بس — كده الصوت والتعليق يفضلوا متزامنين مع الكلام.
-  const frame = rawFrame;
+  // الهوك استثناء مقصود: أول بيت بيبدأ من بعد دخوله (+٣٤ فريم) عشان
+  // النص يكون حاضر وكبير من أول فريم، والحركة تكمل قدّام عينك.
+  const isHook = index === 0 && total > 1;
+  const frame = isHook ? rawFrame + 34 : rawFrame;
   const layout = layoutForBeat(boardTitle, beat, index);
   const seed = beatSeed(boardTitle, beat, index);
   const image =
@@ -2398,7 +2424,7 @@ const BeatView: React.FC<{
     isGlass: skin.layout === 'glass',
     isKinetic: skin.layout === 'kinetic',
     isBento: skin.layout === 'bento',
-    index, seed, variant: seed % 3, layout, image, boardTitle,
+    index, seed, variant: seed % 3, layout, image, boardTitle, itemStarts, hook: isHook,
   };
   const Primitive = PRIMITIVES[beat.visual] ?? HeroWord;
   const dir = seed % 2 === 0 ? 1 : -1;
@@ -2542,10 +2568,10 @@ const BeatView: React.FC<{
             padding: fullBleed
               ? 0
               : layout === 'top'
-                ? `${150 * s}px ${84 * s}px ${148 * s}px`
+                ? `${150 * s}px ${84 * s}px ${(captionsOn ? 452 : 148) * s}px`
                 : layout === 'bottom'
-                  ? `${118 * s}px ${84 * s}px ${210 * s}px`
-                  : `${118 * s}px ${84 * s}px ${148 * s}px`,
+                  ? `${118 * s}px ${84 * s}px ${(captionsOn ? 452 : 210) * s}px`
+                  : `${118 * s}px ${84 * s}px ${(captionsOn ? 452 : 148) * s}px`,
             display: 'flex', flexDirection: 'column',
             justifyContent: fullBleed
               ? 'stretch'
@@ -2555,7 +2581,7 @@ const BeatView: React.FC<{
                   ? 'flex-end'
                   : 'center',
             direction: 'rtl', fontFamily: skin.font, color: skin.ink,
-            transform: `${motionTransform} ${cameraTransform}`.trim(),
+            transform: `${motionTransform} ${cameraTransform} ${isHook ? `scale(${1.04 - 0.04 * easeP(rawFrame, 0, 14) + Math.sin(Math.min(1, rawFrame / 18) * Math.PI) * 0.012})` : ''}`.trim(),
             transformOrigin: 'center center',
           }}
         >
@@ -2574,6 +2600,7 @@ const BeatView: React.FC<{
       {index > 0 && pin < 1 ? (
         <TransitionOverlay ctx={ctx} kind={beat.transition} p={pin} dir={dir} />
       ) : null}
+      {isHook ? <HookFx ctx={{...ctx, frame: rawFrame}} /> : null}
       <Progress ctx={ctx} index={index} total={total} />
     </AbsoluteFill>
   );
@@ -2667,6 +2694,173 @@ const TransitionOverlay: React.FC<{ctx: Ctx; kind: TransitionKind; p: number; di
 };
 
 /**
+ * معالجة الهوك البصرية في أول ~١.٥ ثانية: فلاش وحلقة/أشرطة بشخصية
+ * النمط فوق محتوى حاضر أصلًا من أول فريم (مفيش تلاشي بطيء)، ولو نص
+ * الهوك مختلف عن العنوان بيظهر كبنر كبير فوق أول ثانيتين.
+ */
+const HookFx: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, s} = ctx;
+  const p = easeP(frame, 0, 26);
+  const banner = beat.hookText && beat.hookText !== beat.headline ? beat.hookText : '';
+  const bannerOut = easeP(frame, 52, 68);
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none', overflow: 'hidden'}}>
+      <div
+        style={{
+          position: 'absolute', inset: 0,
+          background: ctx.isKinetic ? skin.accent : hexA(skin.accent, 0.55),
+          opacity: (ctx.isKinetic ? 0.16 : 0.22) * (1 - p),
+        }}
+      />
+      {ctx.isGlass ? (
+        <div
+          style={{
+            position: 'absolute', top: '-20%', bottom: '-20%', width: '42%',
+            left: `${-55 + p * 210}%`,
+            background: `linear-gradient(100deg, transparent, rgba(255,255,255,0.75), ${hexA(skin.accent, 0.5)}, transparent)`,
+            transform: 'skewX(-14deg)', filter: `blur(${10 * s}px)`,
+            opacity: Math.sin(Math.PI * clamp01(p)),
+          }}
+        />
+      ) : ctx.isKinetic ? (
+        <>
+          {[0, 1].map((i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute', left: 0, right: 0,
+                [i === 0 ? 'top' : 'bottom']: 0,
+                height: 26 * s, background: i === 0 ? skin.accent : skin.accent2,
+                transform: `scaleX(${p})`, transformOrigin: i === 0 ? 'right' : 'left',
+                opacity: 1 - easeP(frame, 30, 48),
+              }}
+            />
+          ))}
+        </>
+      ) : (
+        <div
+          style={{
+            position: 'absolute', inset: 34 * s, borderRadius: 44 * s,
+            border: `${5 * s}px solid ${hexA(skin.accent, 0.85)}`,
+            transform: `scale(${0.94 + 0.06 * p})`,
+            opacity: (1 - easeP(frame, 28, 46)) * 0.9,
+          }}
+        />
+      )}
+      <div
+        style={{
+          position: 'absolute', width: 900 * s, height: 900 * s, borderRadius: '50%',
+          top: '42%', left: '50%',
+          border: `${4 * s}px solid ${hexA(skin.accent, 0.65)}`,
+          transform: `translate(-50%, -50%) scale(${0.55 + 0.65 * p})`,
+          opacity: (1 - p) * 0.85,
+        }}
+      />
+      {banner ? (
+        <div
+          style={{
+            position: 'absolute', top: 150 * s, left: 64 * s, right: 64 * s,
+            display: 'flex', justifyContent: 'center',
+            opacity: 1 - bannerOut,
+            transform: `translateY(${-bannerOut * 40 * s}px) scale(${1.06 - 0.06 * easeP(frame, 0, 12)})`,
+          }}
+        >
+          <div
+            style={{
+              background: skin.accent, color: skin.onAccent,
+              fontFamily: skin.font, fontWeight: 800, direction: 'rtl',
+              fontSize: fitLine(banner, 68, 820, 40) * s, lineHeight: 1.35,
+              padding: `${22 * s}px ${44 * s}px`, borderRadius: ctx.isKinetic ? 10 * s : 30 * s,
+              boxShadow: `0 ${24 * s}px ${60 * s}px rgba(0,0,0,0.35)`,
+              textAlign: 'center',
+            }}
+          >
+            {banner}
+          </div>
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * كابشن كلمة-كلمة فوق منطقة أمان السوشيال (فوق أزرار/نصوص تيك توك
+ * وريلز اللي بتغطي آخر ~١٥٪ من الشاشة): عبارة قصيرة في كبسولة
+ * غامقة، الكلمة الحالية ملوّنة ومكبّرة، اللي اتقال أبيض، والجاي
+ * خافت. نفس الطبقة في المعاينة والتصدير لأنها جوّه الكومبوزيشن.
+ */
+const CaptionsLayer: React.FC<{
+  beats: StoryboardBeat[];
+  beatStarts: number[];
+  voiceSeconds?: number;
+  skin: Skin;
+  s: number;
+  fps: number;
+  size: 'medium' | 'large';
+  color: 'accent' | 'white' | 'yellow';
+}> = ({beats, beatStarts, voiceSeconds, skin, s, fps, size, color}) => {
+  const frame = useCurrentFrame();
+  const seconds = frame / fps;
+  const chunks = React.useMemo(
+    () => captionChunks(captionWords(beats, beatStarts, voiceSeconds)),
+    [beats, beatStarts, voiceSeconds],
+  );
+  const chunk = captionChunkAt(chunks, seconds);
+  if (!chunk) return null;
+  const highlight = color === 'yellow' ? '#FFD60A' : color === 'white' ? '#FFFFFF' : skin.accent;
+  const onHighlight = color === 'accent' ? skin.onAccent : '#141414';
+  const enter = springP(frame, fps, Math.round(chunk.start * fps), POP);
+  const fontSize = (size === 'large' ? 56 : 46) * s;
+  return (
+    <div
+      style={{
+        position: 'absolute', left: 0, right: 0, bottom: 302 * s, zIndex: 20,
+        display: 'flex', justifyContent: 'center', padding: `0 ${56 * s}px`,
+        boxSizing: 'border-box', pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          direction: 'rtl', fontFamily: skin.font, fontWeight: 800,
+          fontSize, lineHeight: 1.5, textAlign: 'center',
+          background: 'rgba(8,10,16,0.62)',
+          backdropFilter: `blur(${12 * s}px)`,
+          border: `${1.5 * s}px solid rgba(255,255,255,0.16)`,
+          borderRadius: 30 * s, padding: `${20 * s}px ${36 * s}px`,
+          maxWidth: 920 * s,
+          opacity: clamp01(enter),
+          transform: `translateY(${(1 - clamp01(enter)) * 26 * s}px) scale(${0.94 + 0.06 * enter})`,
+          boxShadow: `0 ${22 * s}px ${54 * s}px rgba(0,0,0,0.4)`,
+        }}
+      >
+        {chunk.words.map((word, i) => {
+          const current = seconds >= word.start && seconds < word.end;
+          const spoken = seconds >= word.end;
+          return (
+            <React.Fragment key={`${word.start}-${i}`}>
+              {i > 0 ? ' ' : null}
+              <span
+                style={{
+                  display: 'inline-block',
+                  color: current ? onHighlight : spoken ? '#FFFFFF' : 'rgba(255,255,255,0.52)',
+                  background: current ? highlight : 'transparent',
+                  borderRadius: 12 * s,
+                  padding: `0 ${10 * s}px`,
+                  transform: current ? 'scale(1.09)' : 'scale(1)',
+                  textShadow: current ? 'none' : `0 ${3 * s}px ${14 * s}px rgba(0,0,0,0.55)`,
+                }}
+              >
+                {word.text}
+              </span>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/**
  * فيديو الستوري بورد الديناميكي: البيتز بتترندر Sequences على مددها،
  * والموسيقى (جاهزة أو مرفوعة، بلوب وتوطية تحت التعليق) والتعليق
  * الصوتي بنفس منطق StyledVideo بالظبط.
@@ -2705,12 +2899,53 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
   // حدود المشاهد وتداخلات الانتقال: المشهد الجاي بيبدأ قبل حدّه
   // بفريمات الانتقال، والمشهد الحالي بيخرج في نفس النافذة — المدة
   // الكلية ثابتة والتزامن مع التعليق محفوظ.
-  const beatFrames = beats.map((beat) => Math.max(1, Math.round((beat.seconds || 3) * fps)));
-  const starts: number[] = [];
-  beatFrames.reduce((cursor, frames, i) => {
-    starts[i] = cursor;
-    return cursor + frames;
+  //
+  // بيت-سينك: مع تراك مكتبة جاهز (BPM وأوفست معروفين) حدود المشاهد
+  // بتتسناب على أقرب بيت موسيقي في سماحية صغيرة، فالانتقال بيضرب
+  // على الإيقاع. الموسيقى المرفوعة ملهاش شبكة معروفة فمفيش سناب.
+  // ولما فيه تعليق صوتي السماحية بتضيق عشان الكلام له الأولوية.
+  const snapTrack =
+    builtInTrack && !audio?.musicId && audio?.musicTrackId !== 'none' && !isMuted
+      ? builtInTrack
+      : null;
+  const hasVoice = Boolean(voiceUrl || (audio?.voiceSeconds && audio.voiceSeconds > 0));
+  const boundaryTolerance = hasVoice ? 0.1 : 0.24;
+  const rawStarts: number[] = [];
+  beats.reduce((cursor, beat, i) => {
+    rawStarts[i] = cursor;
+    return cursor + (beat.seconds || 3);
   }, 0);
+  const beatStartSeconds = rawStarts.map((start, i) => {
+    if (i === 0 || !snapTrack) return start;
+    const snapped = snapToBeat(start, snapTrack, boundaryTolerance);
+    // حماية: مفيش مشهد يقصر عن ١.٦ ثانية ولا الحدود تتقاطع.
+    const previous = rawStarts[i - 1] + 1.6;
+    const next = (rawStarts[i + 1] ?? boardTotal) - 1.6;
+    return Math.min(Math.max(snapped, previous), Math.max(previous, next));
+  });
+  const beatFrames = beats.map((beat, i) => {
+    const end = i + 1 < beats.length ? beatStartSeconds[i + 1] : boardTotal;
+    return Math.max(1, Math.round((end - beatStartSeconds[i]) * fps));
+  });
+  const starts = beatStartSeconds.map((start) => Math.round(start * fps));
+  // دخول العناصر الكبيرة بيتسناب هو كمان على الشبكة (سماحية أضيق).
+  const itemStartsByBeat = beats.map((beat, i) => {
+    if (!snapTrack) return undefined;
+    const dur = beatFrames[i];
+    const list: number[] = [];
+    for (let item = 0; item < 9; item += 1) {
+      const base = itemStart(beat, item, dur);
+      const absolute = beatStartSeconds[i] + base / fps;
+      const snapped = snapToBeat(absolute, snapTrack, hasVoice ? 0.09 : 0.16);
+      let frame = Math.round((snapped - beatStartSeconds[i]) * fps);
+      frame = Math.min(Math.max(frame, 6), Math.max(6, dur - 12));
+      if (item > 0) frame = Math.max(frame, list[item - 1] + 4);
+      list.push(frame);
+    }
+    return list;
+  });
+  const captionsOn = audio?.captionsEnabled !== false;
+  const captionBeats = beats.map((beat, i) => ({...beat, seconds: beatFrames[i] / fps}));
   const overlaps = beats.map((beat, i) =>
     i === 0 ? 0 : Math.min(transitionFrames(beat.transition, fps), Math.floor(beatFrames[i - 1] / 3)),
   );
@@ -2741,6 +2976,8 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
             overlapIn={overlapIn}
             nextTransition={nextTransition}
             overlapOut={overlapOut}
+            itemStarts={itemStartsByBeat[index]}
+            captionsOn={captionsOn}
           />
         </Sequence>
         <Sequence from={starts[index]} durationInFrames={frames} layout="none" name={`audio:${beat.visual}`}>
@@ -2751,6 +2988,8 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
             volume={audio?.sfxVolume ?? 0.9}
             layout={skin.layout}
             seed={beatSeed(board?.title ?? project.name ?? '', beat, index)}
+            itemStarts={itemStartsByBeat[index]}
+            isHook={index === 0 && beats.length > 1}
           />
         </Sequence>
       </React.Fragment>
@@ -2787,6 +3026,18 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
   return (
     <AbsoluteFill style={{backgroundColor: skin.bg}}>
       {sequences}
+      {captionsOn && beats.length > 0 ? (
+        <CaptionsLayer
+          beats={captionBeats}
+          beatStarts={beatStartSeconds}
+          voiceSeconds={hasVoice ? audio?.voiceSeconds : undefined}
+          skin={skin}
+          s={s}
+          fps={fps}
+          size={audio?.captionSize ?? 'large'}
+          color={audio?.captionColor ?? 'accent'}
+        />
+      ) : null}
       {transitionAudio}
       {musicSrc && !isMuted ? (
         <Audio

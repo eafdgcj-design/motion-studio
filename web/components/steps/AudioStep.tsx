@@ -320,6 +320,46 @@ export const AudioStep: React.FC<Props> = ({project, update}) => {
 
         <div className="audio-block">
           <Switch
+            label="كابشن كلمة-كلمة"
+            hint="الكلام بيظهر على الشاشة والكلمة الحالية بتتلون مع التعليق — أغلب المشاهدة من غير صوت، فده بيخلي الفيديو يتفهم ويشدّ. فوق منطقة أزرار تيك توك وريلز."
+            checked={audio.captionsEnabled !== false}
+            onChange={(checked) => setAudio({captionsEnabled: checked})}
+          />
+          {audio.captionsEnabled !== false ? (
+            <div className="row wrap" style={{gap: 16}}>
+              <label className="slider-row" style={{flex: 1, minWidth: 180}}>
+                <span className="slider-label">مقاس الكابشن</span>
+                <select
+                  className="select"
+                  value={audio.captionSize ?? 'large'}
+                  aria-label="مقاس الكابشن"
+                  onChange={(event) => setAudio({captionSize: event.target.value as 'medium' | 'large'})}
+                >
+                  <option value="large">كبير</option>
+                  <option value="medium">متوسط</option>
+                </select>
+              </label>
+              <label className="slider-row" style={{flex: 1, minWidth: 180}}>
+                <span className="slider-label">لون الكلمة الحالية</span>
+                <select
+                  className="select"
+                  value={audio.captionColor ?? 'accent'}
+                  aria-label="لون الكلمة الحالية في الكابشن"
+                  onChange={(event) =>
+                    setAudio({captionColor: event.target.value as 'accent' | 'white' | 'yellow'})
+                  }
+                >
+                  <option value="accent">لون الستايل</option>
+                  <option value="yellow">أصفر سوشيال</option>
+                  <option value="white">أبيض</option>
+                </select>
+              </label>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="audio-block">
+          <Switch
             label="اكتم كل الصوت"
             hint="الفيديو النهائي هيطلع صامت تمامًا."
             checked={audio.muted}
