@@ -1,9 +1,14 @@
 import React, {useState} from 'react';
 import type {Project, Scene, SceneType} from '../../../src/schema/project';
 import {SCENE_TYPE_META, createId} from '../../../src/schema/project';
-import type {Storyboard, StoryboardBeat, VisualType} from '../../../src/schema/storyboard';
-import {defaultsForVisual, retimeStoryboard, storyboardFromScript} from '../../../src/schema/storyboard';
-import {IMAGE_VISUALS, VISUAL_LABELS, VISUAL_OPTIONS} from '../../lib/visuals';
+import type {Storyboard, StoryboardBeat, TransitionKind, VisualType} from '../../../src/schema/storyboard';
+import {
+  defaultsForVisual,
+  retimeStoryboard,
+  storyboardFromScript,
+  transitionPoolForStyle,
+} from '../../../src/schema/storyboard';
+import {IMAGE_VISUALS, TRANSITION_LABELS, TRANSITION_OPTIONS, VISUAL_LABELS, VISUAL_OPTIONS} from '../../lib/visuals';
 import {fileToDataUrl} from '../../lib/image';
 import {Button, Card, Field, SectionTitle} from '../ui';
 
@@ -149,7 +154,7 @@ export const StoryboardStep: React.FC<Props> = ({project, update, onSeek}) => {
       bigValue: '',
       emphasis: '',
       ...defaultsForVisual('hero-word'),
-      transition: 'fade',
+      transition: transitionPoolForStyle(project.styleId)[0],
       weight: 1,
       seconds: 3,
     };
@@ -172,7 +177,7 @@ export const StoryboardStep: React.FC<Props> = ({project, update, onSeek}) => {
         bigNumber: scene.bigNumber,
       })),
     };
-    const next = storyboardFromScript(script, project.targetSeconds);
+    const next = storyboardFromScript(script, project.targetSeconds, project.styleId);
     applyBoard(next);
   };
 
@@ -293,6 +298,12 @@ export const StoryboardStep: React.FC<Props> = ({project, update, onSeek}) => {
             cursor += beat.seconds || 0;
             const open = openId === beat.id;
             const beatImage = beat.imageIndex !== undefined ? images[beat.imageIndex] : undefined;
+            // اختيارات الانتقال من مجموعة نمط المشروع، والقيمة الحالية
+            // بتفضل ظاهرة حتى لو بره المجموعة (اختيار قديم/يدوي).
+            const transitionPool = transitionPoolForStyle(project.styleId);
+            const transitionOptions = TRANSITION_OPTIONS.filter(
+              (option) => transitionPool.includes(option.id) || option.id === beat.transition,
+            );
             return (
               <div key={beat.id} className={`beat-card ${open ? 'open' : ''}`}>
                 <button
@@ -393,6 +404,34 @@ export const StoryboardStep: React.FC<Props> = ({project, update, onSeek}) => {
                           </button>
                         ))}
                       </div>
+                    </Field>
+
+                    <Field
+                      label="انتقال دخول المشهد"
+                      hint={
+                        index === 0
+                          ? 'ده المشهد الافتتاحي، فبيفتح الفيديو على طول من غير انتقال دخول.'
+                          : TRANSITION_LABELS[beat.transition].hint
+                      }
+                    >
+                      <select
+                        className="select"
+                        value={index === 0 ? 'none' : beat.transition}
+                        disabled={index === 0}
+                        onChange={(event) =>
+                          patchBeat(beat.id, {transition: event.target.value as TransitionKind})
+                        }
+                      >
+                        {index === 0 ? (
+                          <option value="none">{TRANSITION_LABELS.none.name}</option>
+                        ) : (
+                          transitionOptions.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.name}
+                            </option>
+                          ))
+                        )}
+                      </select>
                     </Field>
 
                     {images.length > 0 ? (

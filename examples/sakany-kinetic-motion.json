@@ -1,0 +1,207 @@
+{
+ "schemaVersion": 1,
+ "id": "sakany-kinetic-motion",
+ "name": "سكني — تنوّع زجاج",
+ "idea": "سكن طلاب في دمنهور",
+ "language": "ar",
+ "styleId": "typo",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "scenes": [
+  {
+   "id": "scene-1",
+   "type": "title",
+   "seconds": 4,
+   "title": "سكني بدأت في دمنهور",
+   "subtitle": "دوّر على سكنك حوالين الجامعة من مكان واحد",
+   "items": [],
+   "bigNumber": "",
+   "imageUrl": ""
+  }
+ ],
+ "engine": "dynamic",
+ "storyboard": {
+  "title": "سكني بدأت في دمنهور",
+  "logline": "دوّر على سكنك حوالين الجامعة من مكان واحد",
+  "beats": [
+   {
+    "id": "b1",
+    "purpose": "الخطاف",
+    "spoken": "لسه بتلف على سكن كل ترم؟",
+    "headline": "لسه بتلف على سكن؟",
+    "subline": "سكني بيجمع لك المتاح في دمنهور",
+    "visual": "hero-word",
+    "items": [],
+    "bigValue": "",
+    "emphasis": "سكن",
+    "motion": "rise",
+    "transition": "none",
+    "sfx": "whoosh",
+    "weight": 1,
+    "seconds": 4.4,
+    "layout": "start"
+   },
+   {
+    "id": "b2",
+    "purpose": "المكان",
+    "spoken": "شوف السكن القريب من جامعتك على الخريطة",
+    "headline": "السكن حوالين الجامعة",
+    "subline": "اختار المنطقة اللي تناسبك",
+    "visual": "map-route",
+    "items": [
+     {
+      "label": "الجامعة"
+     },
+     {
+      "label": "وسط البلد"
+     },
+     {
+      "label": "قريب منك"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "الجامعة",
+    "motion": "draw",
+    "transition": "cut",
+    "sfx": "pin",
+    "weight": 1.1,
+    "seconds": 5.2,
+    "layout": "start"
+   },
+   {
+    "id": "b3",
+    "purpose": "المنتج",
+    "spoken": "اتصفح الوحدات والغرف المتاحة من موبايلك",
+    "headline": "اتصفح من موبايلك",
+    "subline": "",
+    "visual": "phone",
+    "items": [
+     {
+      "label": "غرفة في شقة مشتركة",
+      "value": "قريبة من الجامعة"
+     },
+     {
+      "label": "سرير متاح",
+      "value": "مع زمايل طلبة"
+     },
+     {
+      "label": "شقة كاملة",
+      "value": "لأصحابك معاك"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "موبايلك",
+    "motion": "slide",
+    "transition": "shape",
+    "sfx": "pop",
+    "weight": 1.15,
+    "seconds": 5.4,
+    "layout": "split"
+   },
+   {
+    "id": "b4",
+    "purpose": "المقارنة",
+    "spoken": "بدل اللف والمكالمات، قارن واختار على مهلك",
+    "headline": "قارن واختار على مهلك",
+    "subline": "",
+    "visual": "comparison",
+    "items": [
+     {
+      "label": "اللف على السماسرة",
+      "value": "وقت ضايع"
+     },
+     {
+      "label": "سكني",
+      "value": "كل المتاح قدامك"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "اختار",
+    "motion": "slide",
+    "transition": "push",
+    "sfx": "whoosh",
+    "weight": 1,
+    "seconds": 5.0,
+    "layout": "center"
+   },
+   {
+    "id": "b5",
+    "purpose": "الخطوات",
+    "spoken": "ابعت طلب اهتمام، وبعد المراجعة توصلك بيانات التواصل",
+    "headline": "خطوات بسيطة",
+    "subline": "",
+    "visual": "checklist",
+    "items": [
+     {
+      "label": "اتصفح المتاح"
+     },
+     {
+      "label": "ابعت طلب اهتمام"
+     },
+     {
+      "label": "بنراجع التوفر"
+     },
+     {
+      "label": "تواصل مباشرة"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "بسيطة",
+    "motion": "stagger",
+    "transition": "cut",
+    "sfx": "tick",
+    "weight": 1.1,
+    "seconds": 5.4,
+    "layout": "grid"
+   },
+   {
+    "id": "b6",
+    "purpose": "الدعوة",
+    "spoken": "سجل وابدأ دلوقتي من رابط سكني",
+    "headline": "سجّل وابدأ دلوقتي",
+    "subline": "sakany-damanhour.base44.app",
+    "visual": "cta",
+    "items": [
+     {
+      "label": "ابدأ دلوقتي"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "دلوقتي",
+    "motion": "pop",
+    "transition": "shape",
+    "sfx": "chime",
+    "weight": 1,
+    "seconds": 4.6,
+    "layout": "center"
+   }
+  ]
+ },
+ "script": null,
+ "scriptSource": "manual",
+ "targetSeconds": 30,
+ "voice": {
+  "enabled": false,
+  "provider": "none",
+  "note": ""
+ },
+ "audio": {
+  "muted": false,
+  "sfxVolume": 0.9,
+  "musicTrackId": "energetic-pop",
+  "musicId": null,
+  "musicVolume": 0.75,
+  "ducking": true,
+  "voiceEnabled": false,
+  "voiceName": "Kore",
+  "voiceId": null,
+  "voiceVolume": 1,
+  "voiceSpeed": 1.05,
+  "extendToVoice": true
+ },
+ "createdAt": "2026-12-15T00:00:00.000Z",
+ "updatedAt": "2026-12-15T00:00:00.000Z"
+}

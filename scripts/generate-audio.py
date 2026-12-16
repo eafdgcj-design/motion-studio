@@ -198,6 +198,156 @@ def sfx_pin():
     return normalize(stereo(out), -4)
 
 
+def _swept_noise(dur, centre_fn, lo_ratio=0.55, hi_ratio=1.9):
+    """Stereo noise through a bandpass whose centre follows centre_fn(frac).
+
+    Independent noise per channel for width; Hann overlap-add blocks so the
+    moving filter has no block-boundary clicks. Returns (n, 2), unnormalized.
+    """
+    n = int(dur * SR)
+    block, hop = 2048, 512
+    window = np.hanning(block)
+    out = np.zeros((n, 2))
+    wsum = np.zeros(n)
+    sources = [noise(dur + block / SR), noise(dur + block / SR)]
+    for start in range(0, n, hop):
+        centre = centre_fn(min(1.0, (start + block / 2) / n))
+        seg_len = min(block, n - start)
+        for ch in range(2):
+            seg = bandpass(sources[ch][start : start + block], centre * lo_ratio, centre * hi_ratio)
+            out[start : start + seg_len, ch] += seg[:seg_len] * window[:seg_len]
+        wsum[start : start + seg_len] += window[:seg_len]
+    out /= np.maximum(wsum, 0.25)[:, None]
+    return out
+
+
+def _pan_sweep(x, pan_from, pan_to):
+    """Move a stereo signal across the field over its duration."""
+    pan = np.linspace(pan_from, pan_to, len(x))
+    x = x.copy()
+    x[:, 0] *= np.sqrt(1 - pan)
+    x[:, 1] *= np.sqrt(1 + pan)
+    return x
+
+
+def _fade_edges(x, fade_in=0.008, fade_out=0.03):
+    x = x.copy()
+    n_in, n_out = int(fade_in * SR), int(fade_out * SR)
+    if n_in:
+        x[:n_in] *= np.linspace(0, 1, n_in).reshape(-1, *([1] * (x.ndim - 1)))
+    if n_out:
+        x[-n_out:] *= np.linspace(1, 0, n_out).reshape(-1, *([1] * (x.ndim - 1)))
+    return x
+
+
+def sfx_sweep():
+    # Light airy rise, glassy: narrow band sweeping up + a faint sine glide.
+    dur = 0.7
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    frac = t / dur
+    air = _swept_noise(dur, lambda f: 900 * (6500 / 900) ** f, lo_ratio=0.62, hi_ratio=1.65)
+    air *= ((frac**1.25) * np.minimum(1, (1 - frac) / 0.28))[:, None]
+    glass = tone(1900, dur, harmonics=(1.0, 0.28, 0.1), decay_tau=10, attack=dur * 0.75, glide_to=3800)
+    glass *= np.minimum(1, (1 - frac) / 0.3)
+    sparkle = bandpass(noise(dur), 7000, 14500) * frac**2 * np.minimum(1, (1 - frac) / 0.25)
+    out = air * 0.9 + stereo(glass) * 0.16 + stereo(sparkle) * 0.22
+    return normalize(_fade_edges(_pan_sweep(out, -0.35, 0.35)), -5.5)
+
+
+def sfx_whoosh_soft():
+    # Gentle whoosh: low, wide band, slow swell, a hint of low body.
+    dur = 0.6
+    n = int(dur * SR)
+    frac = np.arange(n) / n
+    air = _swept_noise(
+        dur, lambda f: 480 + 1350 * math.sin(math.pi * f) ** 1.3, lo_ratio=0.5, hi_ratio=1.7
+    )
+    air *= (np.sin(math.pi * frac) ** 2)[:, None]
+    body = bandpass(noise(dur), 140, 620) * np.sin(math.pi * frac) ** 1.5
+    out = air + stereo(body) * 0.35
+    return normalize(_fade_edges(_pan_sweep(out, -0.25, 0.25), fade_out=0.05), -6.5)
+
+
+def sfx_whoosh_fast():
+    # Fast whoosh: quick rise to a bright peak, snappy decay, wide pan move.
+    dur = 0.35
+    n = int(dur * SR)
+    frac = np.arange(n) / n
+    air = _swept_noise(
+        dur,
+        lambda f: 700 * (4200 / 700) ** math.sin(math.pi * min(1.0, f / 0.9)) ** 0.8,
+        lo_ratio=0.58,
+        hi_ratio=1.8,
+    )
+    air *= (np.sin(math.pi * frac**0.85) ** 1.4)[:, None]
+    onset = bandpass(noise(0.06), 3000, 10500) * env_exp(int(0.06 * SR), 0.001, 0.018)
+    out = air
+    add(out, onset, 0.0, gain=0.3, pan=-0.4)
+    return normalize(_fade_edges(_pan_sweep(out, -0.5, 0.5), fade_in=0.004, fade_out=0.025), -4.5)
+
+
+def sfx_whoosh_deep():
+    # Deep whoosh: low sweeping band over a sub body that swells and settles.
+    dur = 0.7
+    n = int(dur * SR)
+    frac = np.arange(n) / n
+    swell = np.sin(math.pi * frac) ** 1.5
+    air = _swept_noise(
+        dur, lambda f: 230 + 680 * math.sin(math.pi * f), lo_ratio=0.45, hi_ratio=2.2
+    )
+    air *= swell[:, None]
+    sub = tone(112, dur, harmonics=(1.0, 0.5, 0.18), decay_tau=10, attack=dur * 0.45, glide_to=60)
+    sub *= np.minimum(1, (1 - frac) / 0.35)
+    rumble = bandpass(noise(dur), 55, 430) * swell
+    out = air * 0.85 + stereo(sub) * 0.55 + stereo(rumble) * 0.5
+    return normalize(_fade_edges(_pan_sweep(out, -0.2, 0.2), fade_out=0.05), -4.5)
+
+
+def sfx_shuffle():
+    # Card/cell shuffle: staggered soft pops + paper clicks moving L->R,
+    # last card settles with a tiny thud.
+    dur = 0.6
+    out = np.zeros((int(dur * SR), 2))
+    cards = [
+        # at, pop freq, gain, pan
+        (0.00, 880, 0.75, -0.45),
+        (0.09, 740, 0.65, -0.22),
+        (0.17, 960, 0.8, 0.05),
+        (0.28, 680, 0.62, 0.38),
+        (0.37, 820, 0.72, 0.18),
+        (0.48, 600, 0.95, -0.05),
+    ]
+    for at, freq, gain, pan in cards:
+        pop = tone(freq, 0.11, harmonics=(1.0, 0.3), decay_tau=0.032, glide_to=freq * 0.36)
+        add(out, pop, at, gain=gain, pan=pan)
+        click = bandpass(noise(0.025), 1800, 8500) * env_exp(int(0.025 * SR), 0.0008, 0.007)
+        add(out, click, at, gain=gain * 0.4, pan=pan)
+        rustle = bandpass(noise(0.075), 1300, 6200)
+        rustle *= np.sin(math.pi * np.arange(len(rustle)) / len(rustle)) ** 1.5
+        add(out, rustle, at + 0.012, gain=gain * 0.16, pan=pan)
+    thud = tone(165, 0.12, harmonics=(1.0, 0.35), decay_tau=0.045, glide_to=92)
+    add(out, thud, 0.48, gain=0.5, pan=-0.05)
+    return normalize(_fade_edges(out, fade_in=0.003, fade_out=0.04), -5.5)
+
+
+def sfx_cut_hit():
+    # Hard cut hit (kinetic): instant transient, short pitched body, sub knock.
+    dur = 0.35
+    out = np.zeros((int(dur * SR), 2))
+    transient = bandpass(noise(0.05), 1300, 12500) * env_exp(int(0.05 * SR), 0.0005, 0.011)
+    add(out, transient, 0.0, gain=0.9)
+    snap = tone(1250, 0.06, harmonics=(1.0, 0.4), decay_tau=0.016, glide_to=680)
+    add(out, snap, 0.0, gain=0.38)
+    body = tone(185, 0.3, harmonics=(1.0, 0.6, 0.25), decay_tau=0.065, glide_to=72)
+    add(out, body, 0.0, gain=0.95)
+    sub = tone(96, 0.32, harmonics=(1.0, 0.3), decay_tau=0.085, glide_to=50)
+    add(out, sub, 0.0, gain=0.7)
+    tail = bandpass(noise(0.14), 420, 3200) * env_exp(int(0.14 * SR), 0.001, 0.04)
+    add(out, tail, 0.0, gain=0.3)
+    return normalize(_fade_edges(out, fade_in=0.0008, fade_out=0.03), -4.0)
+
+
 SFX = {
     "whoosh": sfx_whoosh,
     "pop": sfx_pop,
@@ -208,6 +358,12 @@ SFX = {
     "pencil": sfx_pencil,
     "tick": sfx_tick,
     "pin": sfx_pin,
+    "sweep": sfx_sweep,
+    "whoosh-soft": sfx_whoosh_soft,
+    "whoosh-fast": sfx_whoosh_fast,
+    "whoosh-deep": sfx_whoosh_deep,
+    "shuffle": sfx_shuffle,
+    "cut-hit": sfx_cut_hit,
 }
 
 # -------------------------------------------------------------- Music ----

@@ -1,5 +1,5 @@
-import type {VisualType} from '../../src/schema/storyboard';
-import {VISUAL_TYPES} from '../../src/schema/storyboard';
+import type {TransitionKind, VisualType} from '../../src/schema/storyboard';
+import {TRANSITIONS, VISUAL_TYPES} from '../../src/schema/storyboard';
 
 /** أسماء عربية لأنواع الفيجوال في محرر الستوري بورد — وصف للي هيظهر فعلًا. */
 export const VISUAL_LABELS: Record<VisualType, {name: string; hint: string}> = {
@@ -25,6 +25,23 @@ export const VISUAL_LABELS: Record<VisualType, {name: string; hint: string}> = {
 export const VISUAL_OPTIONS: Array<{id: VisualType; name: string; hint: string}> = VISUAL_TYPES.map(
   (id) => ({id, ...VISUAL_LABELS[id]}),
 );
+
+/** أسماء عربية لانتقالات دخول المشهد في محرر الستوري بورد. */
+export const TRANSITION_LABELS: Record<TransitionKind, {name: string; hint: string}> = {
+  none: {name: 'بدون انتقال', hint: 'المشهد الأول بيفتح الفيديو على طول'},
+  fade: {name: 'تلاشي ناعم', hint: 'دخول هادي بيذوب من المشهد اللي قبله'},
+  blur: {name: 'تمويه زجاجي', hint: 'المشهد بيظهر من ضبابية زجاجية ناعمة'},
+  sweep: {name: 'مسح ضوئي', hint: 'لمعة بتمسح الشاشة وتكشف المشهد'},
+  wipe: {name: 'مسح', hint: 'ستارة بتمسح الشاشة للمشهد الجديد'},
+  push: {name: 'دفع', hint: 'المشهد الجديد بيزق القديم بره الكادر'},
+  zoom: {name: 'تقريب', hint: 'دخول بزوم سريع يركز على المشهد'},
+  cut: {name: 'قطع حاد', hint: 'تبديل فوري على الإيقاع، من غير تمهيد'},
+  shape: {name: 'أشكال', hint: 'أشكال بتغطي الشاشة وتكشف المشهد الجديد'},
+  shuffle: {name: 'خلط كروت', hint: 'كروت بتتخلط وتترتب على المشهد الجديد'},
+};
+
+export const TRANSITION_OPTIONS: Array<{id: TransitionKind; name: string; hint: string}> =
+  TRANSITIONS.map((id) => ({id, ...TRANSITION_LABELS[id]}));
 
 /** الفيجوالز اللي الرندرر بيوزّع عليها صور المشروع تلقائيًا لو البيت مش معلّن imageIndex (نفس قائمة DynamicVideo). */
 export const IMAGE_VISUALS: ReadonlySet<VisualType> = new Set([

@@ -111,8 +111,44 @@ export const MOTION_KINDS = [
 ] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];
 
-export const TRANSITIONS = ['fade', 'wipe', 'push', 'zoom', 'none'] as const;
+export const TRANSITIONS = [
+  'none',
+  'fade',
+  'blur',
+  'sweep',
+  'wipe',
+  'push',
+  'zoom',
+  'cut',
+  'shape',
+  'shuffle',
+] as const;
 export type TransitionKind = (typeof TRANSITIONS)[number];
+
+/**
+ * انتقالات كل نمط بصري: الزجاجي ناعم (تمويه ولمعة)، التايبو/الكينيتيك
+ * سريع وحاد (قطع ودفع وأشكال)، البينتو بيخلط الكروت، وباقي الأنماط
+ * على المجموعة العامة. 'none' مش في أي مجموعة: هي افتتاحية أول بيت بس.
+ */
+const DEFAULT_TRANSITION_POOL: readonly TransitionKind[] = ['fade', 'wipe', 'push', 'zoom'];
+
+export const TRANSITIONS_FOR_STYLE: Record<string, readonly TransitionKind[]> = {
+  glass: ['blur', 'sweep', 'zoom', 'fade'],
+  typo: ['cut', 'push', 'shape', 'wipe'],
+  kinetic: ['cut', 'push', 'shape', 'wipe'],
+  bento: ['shuffle', 'push', 'zoom', 'fade'],
+  modern: DEFAULT_TRANSITION_POOL,
+  cinematic: DEFAULT_TRANSITION_POOL,
+  paper: DEFAULT_TRANSITION_POOL,
+  map: DEFAULT_TRANSITION_POOL,
+  doodle: DEFAULT_TRANSITION_POOL,
+};
+
+/** مجموعة انتقالات نمط، والمجهول/الغايب بياخد المجموعة العامة. */
+export const transitionPoolForStyle = (styleId?: string | null): readonly TransitionKind[] =>
+  styleId && Object.prototype.hasOwnProperty.call(TRANSITIONS_FOR_STYLE, styleId)
+    ? TRANSITIONS_FOR_STYLE[styleId]
+    : DEFAULT_TRANSITION_POOL;
 
 export const SFX_CUES = [
   'whoosh',
@@ -129,6 +165,12 @@ export const SFX_CUES = [
   'thud',
   'rustle',
   'tear',
+  'sweep',
+  'whoosh-soft',
+  'whoosh-fast',
+  'whoosh-deep',
+  'shuffle',
+  'cut-hit',
   'none',
 ] as const;
 export type SfxCue = (typeof SFX_CUES)[number];
@@ -414,6 +456,41 @@ const antiRepeat = (beats: StoryboardBeat[]): void => {
 };
 
 /**
+ * انتقالات دخول البيتز على مجموعة النمط: أول بيت 'none' دايمًا (هو
+ * الافتتاحية). اللي بعده: المعلن الصالح جوه مجموعة النمط بيعدي زي ما
+ * هو، ما عدا 'none'/'fade' لأنهم قيم الافتراضي القديمة مش اختيار
+ * إخراجي — دول واللي بره المجموعة أو الغايب بيتبدلوا لعنصر من
+ * المجموعة seeded من العنوان ورقم البيت. وضد التكرار: مفيش انتقالين
+ * زي بعض ورا بعض طول ما المجموعة تسمح (وبالتالي مفيش نفس الانتقال
+ * ٣ مرات ورا بعض)، والبديل عنصر تالي من المجموعة seeded برضه.
+ */
+const assignTransitions = (beats: StoryboardBeat[], styleId?: string): void => {
+  const pool = transitionPoolForStyle(styleId);
+  beats.forEach((beat, index) => {
+    if (index === 0) {
+      beat.transition = 'none';
+      return;
+    }
+    const declared = beat.transition;
+    let candidate: TransitionKind =
+      declared !== 'none' && declared !== 'fade' && pool.includes(declared)
+        ? declared
+        : pool[seededHash(`${beat.headline}|${index}|transition`) % pool.length];
+    const previous = beats[index - 1].transition;
+    if (candidate === previous && pool.length > 1) {
+      const start = seededHash(`${beat.headline}|${index}|transition-next`) % pool.length;
+      const rotated = pool.map((_, offset) => pool[(start + offset) % pool.length]);
+      const beforePrevious = index >= 2 ? beats[index - 2].transition : null;
+      candidate =
+        rotated.find((entry) => entry !== previous && entry !== beforePrevious) ??
+        rotated.find((entry) => entry !== previous) ??
+        candidate;
+    }
+    beat.transition = candidate;
+  });
+};
+
+/**
  * تظبيط ستوري بورد راجع من Gemini (أو أي JSON) على حدود المحرك:
  * enums صالحة ببدائل حسب الموضع (الأول hero-word والأخير cta دايمًا)،
  * نصوص مقصوصة على حدود الشاشة، ومدد مشتقة من طول التعليق.
@@ -421,7 +498,7 @@ const antiRepeat = (beats: StoryboardBeat[]): void => {
  */
 export const fitStoryboard = (
   raw: unknown,
-  opts?: {targetSeconds?: number; fallbackTitle?: string},
+  opts?: {targetSeconds?: number; fallbackTitle?: string; styleId?: string},
 ): Storyboard | null => {
   try {
     if (!isRecord(raw) || !Array.isArray(raw.beats)) return null;
@@ -510,6 +587,7 @@ export const fitStoryboard = (
     // لو بيتز فاضية اتشالت من الآخر، الجديد الأخير لازم يبقى دعوة برضه.
     beats[beats.length - 1].visual = 'cta';
     antiRepeat(beats);
+    assignTransitions(beats, opts?.styleId);
     // تخطيط لكل بيت: المعلن زي ما هو، والغايب seeded من المحتوى —
     // فبيتثبّت في الستوري بورد نفسه ويفضل مستقر في كل رندر.
     const boardTitle = clampText(raw.title, TITLE_MAX) || clampText(opts?.fallbackTitle, TITLE_MAX);
@@ -568,7 +646,11 @@ const looksLikeLink = (text: string): boolean =>
  * سكربت قديم (beats بأنواع المشاهد) -> ستوري بورد، عشان المشاريع
  * والسكربتات اللي من غير إخراج Gemini تشتغل على نفس المحرك.
  */
-export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number): Storyboard => {
+export const storyboardFromScript = (
+  script: ScriptLike,
+  targetSeconds?: number,
+  styleId?: string,
+): Storyboard => {
   const source = Array.isArray(script?.beats) ? script.beats : [];
   const beats = source.map((beat, beatIndex) => {
     const subtitle = clean(beat.subtitle);
@@ -595,7 +677,7 @@ export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number)
 
   const board = fitStoryboard(
     {title: script?.title, logline: script?.logline, beats},
-    {targetSeconds, fallbackTitle: script?.title},
+    {targetSeconds, fallbackTitle: script?.title, styleId},
   );
   if (board) return board;
 
@@ -618,7 +700,7 @@ export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number)
         },
       ],
     },
-    {targetSeconds, fallbackTitle: script?.title},
+    {targetSeconds, fallbackTitle: script?.title, styleId},
   );
   // fitStoryboard مش هيرجع null هنا لأن البيت فيه headline، بس النوع بيجبرنا.
   return fallback as Storyboard;

@@ -26,7 +26,13 @@ export type SoundName =
   | 'chime'
   | 'pencil'
   | 'tick'
-  | 'pin';
+  | 'pin'
+  | 'sweep'
+  | 'whoosh-soft'
+  | 'whoosh-fast'
+  | 'whoosh-deep'
+  | 'shuffle'
+  | 'cut-hit';
 
 export type Cue = {sound: SoundName; frame: number; volume: number};
 

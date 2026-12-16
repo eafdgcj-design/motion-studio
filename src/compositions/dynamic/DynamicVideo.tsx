@@ -12,7 +12,7 @@ import {
 } from 'remotion';
 import {Audio} from '@remotion/media';
 import type {Project} from '../../schema/project';
-import type {Storyboard, StoryboardBeat, VisualType} from '../../schema/storyboard';
+import type {Storyboard, StoryboardBeat, TransitionKind, VisualType} from '../../schema/storyboard';
 import {beatSeed, layoutForBeat, storyboardSeconds} from '../../schema/storyboard';
 import type {LayoutVariant} from '../../schema/storyboard';
 import {skinFor, type Skin} from '../scenes/skins';
@@ -2202,7 +2202,49 @@ const PRIMITIVES: Record<VisualType, React.FC<{ctx: Ctx}>> = {
 const KNOWN_SFX: SoundName[] = [
   'click', 'rustle', 'tear', 'thud', 'tone', 'whoosh', 'pop',
   'riser', 'impact', 'shimmer', 'chime', 'pencil', 'tick', 'pin',
+  'sweep', 'whoosh-soft', 'whoosh-fast', 'whoosh-deep', 'shuffle', 'cut-hit',
 ];
+
+/** مدة تداخل الانتقال بالفريمات (عند ٣٠fps) — المشهدين بيتلاقوا فيها. */
+const TRANSITION_FRAMES: Record<TransitionKind, number> = {
+  none: 0, cut: 3, fade: 10, wipe: 10, push: 11, shape: 11,
+  zoom: 12, sweep: 12, blur: 13, shuffle: 14,
+};
+const transitionFrames = (kind: TransitionKind, fps: number): number =>
+  Math.round(((TRANSITION_FRAMES[kind] ?? 14) / 30) * fps);
+
+/** صوت الانتقال: بداية عند أول التداخل وضربة خفيفة عند قمته (حدّ المشهد). */
+const transitionCues = (
+  kind: TransitionKind,
+  layout: string,
+  seed: number,
+): Array<{sound: SoundName; at: 'start' | 'peak'; gain: number}> => {
+  switch (kind) {
+    case 'blur': return [{sound: 'sweep', at: 'start', gain: 0.55}];
+    case 'sweep': return [{sound: 'sweep', at: 'start', gain: 0.62}];
+    case 'fade': return [{sound: 'whoosh-soft', at: 'start', gain: 0.42}];
+    case 'wipe': return [{sound: 'whoosh-fast', at: 'start', gain: 0.5}];
+    case 'push':
+      return [{sound: seed % 2 ? 'whoosh-deep' : 'whoosh-fast', at: 'start', gain: 0.55}];
+    case 'zoom':
+      return [
+        {sound: 'whoosh-deep', at: 'start', gain: 0.5},
+        {sound: layout === 'glass' ? 'shimmer' : 'pop', at: 'peak', gain: 0.3},
+      ];
+    case 'cut': return [{sound: 'cut-hit', at: 'peak', gain: 0.72}];
+    case 'shape':
+      return [
+        {sound: 'whoosh-fast', at: 'start', gain: 0.5},
+        {sound: 'cut-hit', at: 'peak', gain: 0.42},
+      ];
+    case 'shuffle':
+      return [
+        {sound: 'shuffle', at: 'start', gain: 0.6},
+        {sound: 'pop', at: 'peak', gain: 0.3},
+      ];
+    default: return [];
+  }
+};
 
 /**
  * مؤثرات البيت: صوت الستوري بورد عند أول الحركة (فريم ٣)، وبوب/تيك
@@ -2213,17 +2255,26 @@ const BeatAudio: React.FC<{
   dur: number;
   muted: boolean;
   volume: number;
-  isKinetic: boolean;
-}> = ({beat, dur, muted, volume, isKinetic}) => {
+  layout: string;
+  seed: number;
+}> = ({beat, dur, muted, volume, layout, seed}) => {
   if (muted || volume <= 0) return null;
   const cues: Array<{sound: SoundName; frame: number; gain: number}> = [];
   if (beat.sfx && beat.sfx !== 'none') {
     const sound = KNOWN_SFX.includes(beat.sfx as SoundName)
       ? (beat.sfx as SoundName)
       : 'whoosh';
-    cues.push({sound, frame: 3, gain: 0.9});
+    // بعد قمة الانتقال بشوية وبصوت أهدى عشان ميزحمش صوت الانتقال.
+    cues.push({sound, frame: 9, gain: 0.52});
   }
-  const itemSound: SoundName = isKinetic ? 'tick' : 'pop';
+  // صوت ظهور العناصر بيتنوّع حسب الستايل وترتيب العنصر — مش بوب واحد مكرر.
+  const itemSounds: SoundName[] =
+    layout === 'kinetic'
+      ? ['tick', 'click', 'tick', 'pop']
+      : layout === 'glass'
+        ? ['chime', 'pop', 'shimmer', 'pop']
+        : ['pop', 'click', 'pop', 'tick'];
+  const itemSound = (i: number): SoundName => itemSounds[(seed + i) % itemSounds.length];
   if (beat.visual === 'cta') {
     cues.push({sound: 'click', frame: pressFrame(dur), gain: 0.85});
   } else if (beat.visual === 'stars') {
@@ -2244,7 +2295,7 @@ const BeatAudio: React.FC<{
     const count = Math.min(beat.items?.length ?? 0, beat.visual === 'chart-bars' ? 5 : 4);
     for (let i = 0; i < count; i += 1) {
       cues.push({
-        sound: itemSound,
+        sound: itemSound(i),
         frame: itemStart(beat, i, dur) + (beat.visual === 'checklist' ? 13 : 2),
         gain: 0.38,
       });
@@ -2324,12 +2375,18 @@ const BeatView: React.FC<{
   isLast: boolean;
   images: string[];
   boardTitle: string;
-}> = ({beat, index, total, skin, fps, dur, s, isLast, images, boardTitle}) => {
-  const frame = useCurrentFrame();
+  /** فريمات تداخل الدخول قبل حدّ المشهد (الانتقال بيبدأ والمشهد اللي قبله لسه ظاهر). */
+  overlapIn: number;
+  /** انتقال المشهد الجاي — بيقود حركة خروج المشهد ده في آخر فريماته. */
+  nextTransition: TransitionKind;
+  overlapOut: number;
+}> = ({beat, index, total, skin, fps, dur, s, isLast, images, boardTitle, overlapIn, nextTransition, overlapOut}) => {
+  const rawFrame = useCurrentFrame();
+  // محتوى المشهد بيبدأ حركته عند حدّه الحقيقي، والتداخل اللي قبله
+  // للانتقال بس — كده الصوت والتعليق يفضلوا متزامنين مع الكلام.
+  const frame = rawFrame;
   const layout = layoutForBeat(boardTitle, beat, index);
   const seed = beatSeed(boardTitle, beat, index);
-  // صورة البيت: المعلنة بـimageIndex، وللفيجوالز الصورية من غير إعلان
-  // بنوزّع صور المشروع بالترتيب. مفيش صور = placeholder مصمم.
   const image =
     beat.imageIndex !== undefined
       ? images[beat.imageIndex]
@@ -2344,30 +2401,87 @@ const BeatView: React.FC<{
     index, seed, variant: seed % 3, layout, image, boardTitle,
   };
   const Primitive = PRIMITIVES[beat.visual] ?? HeroWord;
+  const dir = seed % 2 === 0 ? 1 : -1;
 
-  const enter = easeP(frame, 0, 18);
-  const transitionStyle: React.CSSProperties = (() => {
-    switch (beat.transition) {
+  // --- دخول الانتقال: تقدّم ٠->١ على مدة التداخل ---
+  const pin = overlapIn > 0 ? easeP(rawFrame, 0, overlapIn) : 1;
+  const inStyle: {opacity: number; transform: string; filter?: string; clipPath?: string} = (() => {
+    switch (index === 0 ? 'none' : beat.transition) {
       case 'fade':
-        return {opacity: enter};
-      case 'wipe':
-        return {clipPath: `inset(0 0 0 ${(1 - enter) * 100}%)`, opacity: 0.35 + 0.65 * enter};
-      case 'push':
+        return {opacity: pin, transform: `translateY(${(1 - pin) * 36 * s}px)`};
+      case 'blur':
         return {
-          opacity: 0.25 + 0.75 * enter,
-          transform: `translateX(${(1 - enter) * -150 * s}px)`,
+          opacity: pin,
+          transform: `scale(${1.07 - 0.07 * pin})`,
+          filter: `blur(${(1 - pin) * 26 * s}px) saturate(${1 + (1 - pin) * 0.5})`,
         };
+      case 'sweep':
+        return {
+          opacity: 0.15 + 0.85 * pin,
+          transform: `translateX(${(1 - pin) * dir * 190 * s}px) scale(${0.97 + 0.03 * pin})`,
+          filter: `blur(${(1 - pin) * 10 * s}px)`,
+        };
+      case 'wipe':
+        return {
+          opacity: 1,
+          transform: `translateX(${(1 - pin) * dir * 60 * s}px)`,
+          clipPath: `inset(0 ${dir > 0 ? (1 - pin) * 100 : 0}% 0 ${dir > 0 ? 0 : (1 - pin) * 100}%)`,
+        };
+      case 'push':
+        return {opacity: 0.35 + 0.65 * pin, transform: `translateX(${(1 - pin) * dir * 1080 * s * 0.62}px)`};
       case 'zoom':
-        return {opacity: enter, transform: `scale(${0.88 + 0.12 * enter})`};
+        return {
+          opacity: pin,
+          transform: `scale(${0.8 + 0.2 * pin})`,
+          filter: `blur(${(1 - pin) * 8 * s}px)`,
+        };
+      case 'cut':
+        return {opacity: pin >= 0.5 || overlapIn === 0 ? 1 : 0, transform: `scale(${1.03 - 0.03 * pin})`};
+      case 'shape':
+        return {
+          opacity: pin,
+          transform: `translateX(${(1 - pin) * dir * 320 * s}px) rotate(${(1 - pin) * dir * -2.5}deg)`,
+        };
+      case 'shuffle':
+        return {
+          opacity: pin,
+          transform: `translateY(${(1 - pin) * 130 * s}px) scale(${0.94 + 0.06 * pin}) rotate(${(1 - pin) * dir * 1.6}deg)`,
+        };
       default:
-        return {};
+        return {opacity: 1, transform: 'none'};
+    }
+  })();
+
+  // --- خروج يقود للانتقال الجاي: آخر فريمات المشهد بتتحرك ناحيته ---
+  const pout = overlapOut > 0 && !isLast ? easeP(frame, dur - Math.round(overlapOut * 0.72), dur + Math.round(overlapOut * 0.28)) : 0;
+  const outStyle: {opacity: number; transform: string; filter?: string} = (() => {
+    if (pout <= 0) return {opacity: 1, transform: ''};
+    switch (nextTransition) {
+      case 'blur':
+        return {opacity: 1 - pout * 0.82, transform: `scale(${1 + pout * 0.09})`, filter: `blur(${pout * 24 * s}px)`};
+      case 'sweep':
+        return {opacity: 1 - pout * 0.72, transform: `translateX(${-dir * pout * 240 * s}px)`, filter: `blur(${pout * 9 * s}px)`};
+      case 'push':
+        return {opacity: 1 - pout * 0.55, transform: `translateX(${-dir * pout * 1080 * s * 0.5}px)`};
+      case 'zoom':
+        return {opacity: 1 - pout * 0.85, transform: `scale(${1 + pout * 0.22})`, filter: `blur(${pout * 7 * s}px)`};
+      case 'shape':
+        return {opacity: 1 - pout * 0.85, transform: `translateX(${-dir * pout * 380 * s}px) rotate(${dir * pout * 2}deg)`};
+      case 'shuffle':
+        return {opacity: 1 - pout * 0.75, transform: `translateY(${-pout * 150 * s}px) scale(${1 - pout * 0.05}) rotate(${-dir * pout * 1.4}deg)`};
+      case 'cut':
+        return {opacity: 1, transform: `scale(${1 + pout * 0.02})`};
+      case 'wipe':
+        return {opacity: 1 - pout * 0.7, transform: `translateX(${-dir * pout * 90 * s}px)`};
+      default:
+        return {opacity: 1 - pout, transform: `translateY(${-pout * 30 * s}px)`};
     }
   })();
 
   const motionP = beat.motion === 'pop'
     ? springP(frame, fps, 2, POP)
     : easeP(frame, 2, 22);
-  const enterDir = seed % 3; // ٠ من تحت، ١ من اليمين، ٢ من الشمال/فوق
+  const enterDir = seed % 3;
   const motionTransform = (() => {
     switch (beat.motion) {
       case 'rise':
@@ -2383,20 +2497,44 @@ const BeatView: React.FC<{
       case 'flip':
         return `perspective(${1400 * s}px) rotateX(${(1 - clamp01(motionP)) * -42}deg)`;
       default:
-        return undefined;
+        return '';
     }
   })();
 
+  // --- حركة مستمرة: كاميرا بطيئة (دفع/انزلاق) + تنفّس خفيف طول المشهد ---
+  const camP = clamp01(frame / Math.max(1, dur));
+  const camMode = seed % 3; // ٠ دفع لجوه، ١ انزلاق أفقي، ٢ دفع مع ميل رأسي
+  const camScale = 1 + (camMode === 1 ? 0.018 : 0.038) * camP;
+  const camX = camMode === 1 ? dir * (camP - 0.5) * 34 * s : dir * camP * 10 * s;
+  const camY = camMode === 2 ? (0.5 - camP) * 30 * s : 0;
+  const floatY = Math.sin(frame / 26 + seed) * (ctx.isKinetic ? 3 : 6) * s;
+  const breathe = 1 + Math.sin(frame / 34 + seed * 1.3) * 0.004;
+  const cameraTransform =
+    `translate(${camX}px, ${camY + floatY}px) scale(${camScale * breathe})`;
+
   const fullBleed = layout === 'full' && (beat.visual === 'photo' || beat.visual === 'slider');
-  const exit = beat.visual === 'cta' || isLast
-    ? 1
-    : interpolate(frame, [dur - 9, dur], [1, 0.25], CLAMP);
+  const wrapperOpacity = inStyle.opacity * outStyle.opacity;
+  const wrapperTransform = [inStyle.transform, outStyle.transform].filter((x) => x && x !== 'none').join(' ');
+  const wrapperFilter = [inStyle.filter, outStyle.filter].filter(Boolean).join(' ') || undefined;
 
   return (
     <AbsoluteFill>
-      <Backdrop ctx={ctx} index={index} />
+      {/* بارالاكس: الخلفية بتتحرك عكس الكاميرا أبطأ من المحتوى */}
       <AbsoluteFill
-        style={{...transitionStyle, opacity: Number(transitionStyle.opacity ?? 1) * exit}}
+        style={{
+          transform: `translate(${-camX * 0.45}px, ${-camY * 0.45}px) scale(1.06)`,
+          filter: wrapperFilter,
+        }}
+      >
+        <Backdrop ctx={ctx} index={index} />
+      </AbsoluteFill>
+      <AbsoluteFill
+        style={{
+          opacity: wrapperOpacity,
+          transform: wrapperTransform || undefined,
+          filter: wrapperFilter,
+          clipPath: inStyle.clipPath,
+        }}
       >
         <div
           style={{
@@ -2417,7 +2555,8 @@ const BeatView: React.FC<{
                   ? 'flex-end'
                   : 'center',
             direction: 'rtl', fontFamily: skin.font, color: skin.ink,
-            transform: fullBleed ? undefined : motionTransform, transformOrigin: 'center center',
+            transform: `${motionTransform} ${cameraTransform}`.trim(),
+            transformOrigin: 'center center',
           }}
         >
           <div
@@ -2432,9 +2571,99 @@ const BeatView: React.FC<{
           </div>
         </div>
       </AbsoluteFill>
+      {index > 0 && pin < 1 ? (
+        <TransitionOverlay ctx={ctx} kind={beat.transition} p={pin} dir={dir} />
+      ) : null}
       <Progress ctx={ctx} index={index} total={total} />
     </AbsoluteFill>
   );
+};
+
+/**
+ * طبقة الانتقال فوق المشهدين أثناء التداخل: شريط ضوء للزجاج،
+ * أشكال حادة للكينيتك، خلايا شبكة بتتبدل للبينتو، وفلاش قصّ.
+ */
+const TransitionOverlay: React.FC<{ctx: Ctx; kind: TransitionKind; p: number; dir: number}> = ({
+  ctx, kind, p, dir,
+}) => {
+  const {skin, s} = ctx;
+  if (kind === 'sweep' || kind === 'blur') {
+    const x = dir > 0 ? -60 + p * 220 : 160 - p * 220;
+    return (
+      <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none'}}>
+        <div
+          style={{
+            position: 'absolute', top: '-20%', bottom: '-20%', width: '46%',
+            left: `${x}%`,
+            background: `linear-gradient(100deg, transparent, ${hexA(skin.accent, 0.5)}, rgba(255,255,255,0.72), ${hexA(skin.accent2, 0.45)}, transparent)`,
+            transform: `skewX(${dir * -14}deg)`,
+            filter: `blur(${10 * s}px)`,
+            opacity: Math.sin(Math.PI * clamp01(p)),
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (kind === 'shape' || kind === 'cut') {
+    const bars = kind === 'cut' ? 3 : 4;
+    return (
+      <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none'}}>
+        {Array.from({length: bars}, (_, i) => {
+          const local = clamp01(p * 1.35 - i * 0.09);
+          const gone = clamp01((p - 0.45) * 2.2 - i * 0.07);
+          const x = dir > 0 ? -115 + local * 115 + gone * 115 : 115 - local * 115 - gone * 115;
+          return (
+            <div
+              key={i}
+              style={{
+                position: 'absolute', left: 0, right: 0,
+                top: `${(i * 100) / bars}%`, height: `${100 / bars + 1}%`,
+                background: i % 2 ? skin.accent2 : skin.accent,
+                transform: `translateX(${x}%)`,
+              }}
+            />
+          );
+        })}
+      </AbsoluteFill>
+    );
+  }
+  if (kind === 'shuffle') {
+    const cols = 3;
+    const rows = 5;
+    return (
+      <AbsoluteFill style={{overflow: 'hidden', pointerEvents: 'none'}}>
+        {Array.from({length: cols * rows}, (_, i) => {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const delay = ((col + row) % 4) * 0.08;
+          const local = clamp01((p - delay) / 0.55);
+          const gone = clamp01((p - 0.5 - delay) / 0.45);
+          const scale = Math.sin(Math.PI * Math.min(1, local)) * (1 - gone) * 0.92;
+          return (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                left: `${(col * 100) / cols}%`, top: `${(row * 100) / rows}%`,
+                width: `${100 / cols}%`, height: `${100 / rows}%`,
+                padding: 10 * s, boxSizing: 'border-box',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%', height: '100%', borderRadius: 30 * s,
+                  background: (col + row) % 2 ? hexA(skin.accent, 0.42) : hexA(skin.accent2, 0.36),
+                  transform: `scale(${scale}) rotate(${(1 - local) * (i % 2 ? 6 : -6)}deg)`,
+                  opacity: scale,
+                }}
+              />
+            </div>
+          );
+        })}
+      </AbsoluteFill>
+    );
+  }
+  return null;
 };
 
 /**
@@ -2473,44 +2702,92 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
     : boardTotal;
   const musicVolume = audio?.musicVolume ?? 0.8;
 
-  let cursor = 0;
+  // حدود المشاهد وتداخلات الانتقال: المشهد الجاي بيبدأ قبل حدّه
+  // بفريمات الانتقال، والمشهد الحالي بيخرج في نفس النافذة — المدة
+  // الكلية ثابتة والتزامن مع التعليق محفوظ.
+  const beatFrames = beats.map((beat) => Math.max(1, Math.round((beat.seconds || 3) * fps)));
+  const starts: number[] = [];
+  beatFrames.reduce((cursor, frames, i) => {
+    starts[i] = cursor;
+    return cursor + frames;
+  }, 0);
+  const overlaps = beats.map((beat, i) =>
+    i === 0 ? 0 : Math.min(transitionFrames(beat.transition, fps), Math.floor(beatFrames[i - 1] / 3)),
+  );
+
   const sequences = beats.map((beat, index) => {
-    const frames = Math.max(1, Math.round((beat.seconds || 3) * fps));
-    const node = (
-      <Sequence
-        key={beat.id || `beat-${index}`}
-        from={cursor}
-        durationInFrames={frames}
-        name={beat.purpose || beat.visual}
-      >
-        <BeatView
-          beat={beat}
-          index={index}
-          total={beats.length}
-          skin={skin}
-          fps={fps}
-          dur={frames}
-          s={s}
-          isLast={index === beats.length - 1}
-          images={images}
-          boardTitle={board?.title ?? project.name ?? ''}
-        />
-        <BeatAudio
-          beat={beat}
-          dur={frames}
-          muted={isMuted}
-          volume={audio?.sfxVolume ?? 0.9}
-          isKinetic={skin.layout === 'kinetic'}
-        />
-      </Sequence>
+    const frames = beatFrames[index];
+    const overlapIn = overlaps[index];
+    const nextTransition = beats[index + 1]?.transition ?? 'none';
+    const overlapOut = index + 1 < beats.length ? overlaps[index + 1] : 0;
+    return (
+      <React.Fragment key={beat.id || `beat-${index}`}>
+        <Sequence
+          from={starts[index] - overlapIn}
+          durationInFrames={frames + overlapIn}
+          name={beat.purpose || beat.visual}
+        >
+          <BeatView
+            beat={beat}
+            index={index}
+            total={beats.length}
+            skin={skin}
+            fps={fps}
+            dur={frames}
+            s={s}
+            isLast={index === beats.length - 1}
+            images={images}
+            boardTitle={board?.title ?? project.name ?? ''}
+            overlapIn={overlapIn}
+            nextTransition={nextTransition}
+            overlapOut={overlapOut}
+          />
+        </Sequence>
+        <Sequence from={starts[index]} durationInFrames={frames} layout="none" name={`audio:${beat.visual}`}>
+          <BeatAudio
+            beat={beat}
+            dur={frames}
+            muted={isMuted}
+            volume={audio?.sfxVolume ?? 0.9}
+            layout={skin.layout}
+            seed={beatSeed(board?.title ?? project.name ?? '', beat, index)}
+          />
+        </Sequence>
+      </React.Fragment>
     );
-    cursor += frames;
-    return node;
   });
+
+  // أصوات الانتقالات على حدود المشاهد بالفريم: بداية التداخل وقمته.
+  const transitionAudio = isMuted || (audio?.sfxVolume ?? 0.9) <= 0
+    ? null
+    : beats.map((beat, index) => {
+        if (index === 0) return null;
+        const seed = beatSeed(board?.title ?? project.name ?? '', beat, index);
+        return transitionCues(beat.transition, skin.layout, seed).map((cue, cueIndex) => {
+          const at = cue.at === 'start'
+            ? starts[index] - overlaps[index]
+            : starts[index] - (beat.transition === 'cut' ? 1 : 0);
+          return (
+            <Sequence
+              key={`transition-${index}-${cueIndex}`}
+              from={Math.max(0, at)}
+              durationInFrames={60}
+              layout="none"
+              name={`transition:${beat.transition}:${cue.sound}`}
+            >
+              <Audio
+                src={staticFile(`audio/${cue.sound}.wav`)}
+                volume={cue.gain * (audio?.sfxVolume ?? 0.9) * 0.74}
+              />
+            </Sequence>
+          );
+        });
+      });
 
   return (
     <AbsoluteFill style={{backgroundColor: skin.bg}}>
       {sequences}
+      {transitionAudio}
       {musicSrc && !isMuted ? (
         <Audio
           src={musicSrc}

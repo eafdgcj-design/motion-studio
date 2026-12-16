@@ -100,7 +100,7 @@ const ensureImageBeats = (storyboard: unknown, rawStoryboard: unknown, imageCoun
   }
 };
 
-const toScripts = (raw: unknown, targetSeconds: number, imageCount = 0): Script[] => {
+const toScripts = (raw: unknown, targetSeconds: number, imageCount = 0, styleId?: string): Script[] => {
   if (!Array.isArray(raw)) return [];
   const scripts: Script[] = [];
   for (const item of raw) {
@@ -138,6 +138,7 @@ const toScripts = (raw: unknown, targetSeconds: number, imageCount = 0): Script[
       const storyboard = fitStoryboard(cleanDeep(entry.storyboard), {
         targetSeconds,
         fallbackTitle: script.title,
+        styleId,
       });
       if (storyboard) {
         ensureImageBeats(storyboard, entry.storyboard, imageCount);
@@ -219,7 +220,7 @@ export const generateWithGemini = async (
       };
     }
     const targetSeconds = request.durationSeconds ?? 30;
-    const rawScripts = toScripts(data.scripts, targetSeconds, images.length);
+    const rawScripts = toScripts(data.scripts, targetSeconds, images.length, request.styleId);
     const styleId = (request.styleId ?? 'typo') as StyleId;
     // fitScriptToStyle بينشر السكربت (...script) فالستوري بورد بيعدي معاه.
     const scripts = rawScripts.map((script) => fitScriptToStyle(script, styleId, targetSeconds));

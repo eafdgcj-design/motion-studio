@@ -197,8 +197,9 @@ ${lines.join('\n')}
 - cta: آخر بيت دايمًا، دعوة واحدة واضحة ووسيلة التواصل في subline لو موجودة في الفكرة.
 كل بيت فيه: purpose وظيفته في الحكاية بكلمتين، spoken سطر التعليق الصوتي بالمصري زي ما هيتقال بالظبط (جملة طبيعية كاملة حوالي ${spokenChars} حرف، مش تكرار لعنوان الشاشة)، headline عنوان الشاشة القصير (٤٢ حرف كحد أقصى)، subline سطر توضيحي (٦٠ حرف كحد أقصى)، visual، items لحد ٤ عناصر (label ٣٤ حرف، value ١٦، note ٤٠؛ وvalue/note فاضيين "" لو مش لازمين)، bigValue الرقم الكبير في stat-counter وchart-bars وفاضي "" في غيرهم، emphasis كلمة واحدة من headline تتأكد بصريًا، motion وtransition وsfx يناسبوا الفيجوال والمحتوى، وweight من 0.5 لـ2 حسب أهمية البيت ووقته.
 - نوّع الفيجوالز بين البيتز، وبين السيناريوهات التلاتة: كل سيناريو تسلسل فيجوالز مختلف عن التانيين، ومتكررش نفس الفيجوال في بيتين ورا بعض إلا لو المحتوى بيفرضه.
+- "transition" هو انتقال دخول البيت من اللي قبله، واختاره حسب معنى البيت وإيقاعه مش بنمط ثابت: أول بيت دايمًا "none" لأنه الافتتاحية. مجموعة النمط الحالي هي: ${transitionPoolForStyle(styleId).join(', ')} — اختار منها بس، ومتستخدمش انتقال براها. معاني الانتقالات: blur ذوبان زجاجي ناعم للهدوء والفخامة، sweep لمعة بتمسح الشاشة وتكشف منتج أو نتيجة، zoom تقريب للتركيز على عنصر أو رقم مهم، fade تلاشي هادي لبيت تأملي أو ختامي، cut قطع حاد فوري على ضربة أو تصعيد سريع، shape أشكال بتغطي الشاشة وتكشف فكرة جديدة أو قلبة في المعنى، push المشهد الجديد بيزق القديم للتصعيد والتتابع السريع، wipe مسح سريع للانتقال لخطوة تالية، shuffle خلط كروت لما خيارات أو مزايا جديدة بتدخل وتترتب. الإيقاع السريع والضربات يناسبهم cut وpush وshape، والهادي الفاخر يناسبه blur وsweep وfade، ودخول كروت/خيارات جديدة يناسبه shuffle. متكررش نفس الانتقال ٣ مرات ورا بعض أبدًا، وتجنب تكراره في بيتين ورا بعض طول ما تقدر. وطابِق "sfx" مع الانتقال لما ينفع: sweep مع sweep، وcut-hit مع cut، وshuffle مع shuffle، وwhoosh-soft للانتقالات الناعمة، وwhoosh-fast للسريعة، وwhoosh-deep للضخمة.
 - ممنوع اختراع أرقام أو أسعار أو مسافات مش في الفكرة، في bigValue وitems كمان؛ لو مفيش رقم حقيقي في الفكرة متستخدمش stat-counter ولا chart-bars.${imageBrief}
-"visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, photo, offer, stars, phone, logo, countdown, slider, spotlight, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: fade, wipe, push, zoom, none. "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, none.
+"visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, photo, offer, stars, phone, logo, countdown, slider, spotlight, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: none, fade, blur, sweep, wipe, push, zoom, cut, shape, shuffle (ومن مجموعة النمط الحالي بس زي ما اتقال فوق، وأول بيت none). "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, sweep, whoosh-soft, whoosh-fast, whoosh-deep, shuffle, cut-hit, none.
 رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","spoken":"...","headline":"...","subline":"...","visual":"hero-word",${imageCount > 0 ? '"imageIndex":0,' : ''}"items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
 "kind" واحد من: commercial, story, creative.`;
 };
@@ -219,8 +220,34 @@ const VISUAL_TYPES = [
   'photo', 'offer', 'stars', 'phone', 'logo', 'countdown', 'slider', 'spotlight', 'cta',
 ];
 const MOTION_KINDS = ['rise', 'pop', 'slide', 'draw', 'count', 'flip', 'zoom', 'stagger'];
-const TRANSITIONS = ['fade', 'wipe', 'push', 'zoom', 'none'];
-const SFX_CUES = ['whoosh', 'pop', 'riser', 'impact', 'shimmer', 'chime', 'pencil', 'tick', 'pin', 'click', 'tone', 'thud', 'rustle', 'tear', 'none'];
+const TRANSITIONS = ['none', 'fade', 'blur', 'sweep', 'wipe', 'push', 'zoom', 'cut', 'shape', 'shuffle'];
+const SFX_CUES = ['whoosh', 'pop', 'riser', 'impact', 'shimmer', 'chime', 'pencil', 'tick', 'pin', 'click', 'tone', 'thud', 'rustle', 'tear', 'sweep', 'whoosh-soft', 'whoosh-fast', 'whoosh-deep', 'shuffle', 'cut-hit', 'none'];
+// مجموعات انتقالات كل نمط (مراية TRANSITIONS_FOR_STYLE في storyboard.ts).
+const DEFAULT_TRANSITION_POOL = ['fade', 'wipe', 'push', 'zoom'];
+const TRANSITIONS_FOR_STYLE: Record<string, string[]> = {
+  glass: ['blur', 'sweep', 'zoom', 'fade'],
+  typo: ['cut', 'push', 'shape', 'wipe'],
+  kinetic: ['cut', 'push', 'shape', 'wipe'],
+  bento: ['shuffle', 'push', 'zoom', 'fade'],
+  modern: DEFAULT_TRANSITION_POOL,
+  cinematic: DEFAULT_TRANSITION_POOL,
+  paper: DEFAULT_TRANSITION_POOL,
+  map: DEFAULT_TRANSITION_POOL,
+  doodle: DEFAULT_TRANSITION_POOL,
+};
+const transitionPoolForStyle = (styleId?: string | null): string[] =>
+  styleId && Object.prototype.hasOwnProperty.call(TRANSITIONS_FOR_STYLE, styleId)
+    ? TRANSITIONS_FOR_STYLE[styleId]
+    : DEFAULT_TRANSITION_POOL;
+/** هاش ثابت (FNV-1a) — نفس seededHash في storyboard.ts بالحرف. */
+const seededHash = (text: string): number => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+};
 const DEFAULT_MOTION: Record<string, string> = {
   'hero-word': 'rise', 'stat-counter': 'count', checklist: 'stagger', comparison: 'slide',
   'map-route': 'draw', 'card-stack': 'flip', 'chart-bars': 'rise', quote: 'rise', cta: 'pop',
@@ -237,10 +264,50 @@ const DEFAULT_SFX: Record<string, string> = {
 const oneOf = (value: unknown, allowed: string[]): string | null =>
   typeof value === 'string' && allowed.includes(value) ? value : null;
 
-type FittedBeat = Record<string, unknown> & {visual: string; spoken: string; weight: number; seconds: number};
+type FittedBeat = Record<string, unknown> & {
+  visual: string;
+  spoken: string;
+  headline: string;
+  transition: string;
+  weight: number;
+  seconds: number;
+};
+
+/**
+ * انتقالات دخول البيتز على مجموعة النمط (مراية assignTransitions في
+ * storyboard.ts): أول بيت 'none'، والمعلن الصالح جوه المجموعة بيعدي
+ * ما عدا قيم الافتراضي 'none'/'fade'، والباقي بيتبدل seeded من
+ * العنوان ورقم البيت، ومفيش انتقالين زي بعض ورا بعض طول ما المجموعة
+ * تسمح (فمفيش نفس الانتقال ٣ مرات ورا بعض).
+ */
+const assignTransitions = (beats: FittedBeat[], styleId?: string): void => {
+  const pool = transitionPoolForStyle(styleId);
+  beats.forEach((beat, index) => {
+    if (index === 0) {
+      beat.transition = 'none';
+      return;
+    }
+    const declared = beat.transition;
+    let candidate =
+      declared !== 'none' && declared !== 'fade' && pool.includes(declared)
+        ? declared
+        : pool[seededHash(`${beat.headline}|${index}|transition`) % pool.length];
+    const previous = beats[index - 1].transition;
+    if (candidate === previous && pool.length > 1) {
+      const start = seededHash(`${beat.headline}|${index}|transition-next`) % pool.length;
+      const rotated = pool.map((_, offset) => pool[(start + offset) % pool.length]);
+      const beforePrevious = index >= 2 ? beats[index - 2].transition : null;
+      candidate =
+        rotated.find((entry) => entry !== previous && entry !== beforePrevious) ??
+        rotated.find((entry) => entry !== previous) ??
+        candidate;
+    }
+    beat.transition = candidate;
+  });
+};
 
 /** تظبيط ستوري بورد الموديل: enums وحدود نص وآخر بيت cta ومدد من طول الكلام. */
-const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: number, imageCount = 0): unknown => {
+const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: number, imageCount = 0, styleId = ''): unknown => {
   const board = (raw ?? {}) as {title?: unknown; logline?: unknown; beats?: unknown};
   const source = (Array.isArray(board.beats) ? board.beats : [])
     .filter((beat): beat is Record<string, unknown> => typeof beat === 'object' && beat !== null && !Array.isArray(beat));
@@ -311,6 +378,7 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
   });
   if (beats.length === 0) return undefined;
   beats[beats.length - 1].visual = 'cta';
+  assignTransitions(beats, styleId);
   // ضمان أخير: كل صورة مرفوعة تظهر في بيت واحد على الأقل حتى لو
   // الموديل نسي يشاور عليها — بنوزع الناقص على بيتز فاضية (غير الدعوة).
   if (imageCount > 0) {
@@ -386,7 +454,7 @@ const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number, dur
     const title = clampText(entry.title, 48) || 'سيناريو';
     // الستوري بورد اختياري: لو الموديل مرجّعوش أو رجّعه بايظ بنحذفه
     // والسكربت القديم بيكمل زي ما كان (توافق خلفي).
-    const storyboard = fitStoryboard(entry.storyboard, title, durationSeconds, imageCount);
+    const storyboard = fitStoryboard(entry.storyboard, title, durationSeconds, imageCount, styleId);
     return {
       kind: ['commercial', 'story', 'creative'].includes(entry.kind as string) ? entry.kind : 'commercial',
       title,
