@@ -1,13 +1,21 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import type {Project} from '../../src/schema/project';
-import {MUTQIN_STYLES, STYLE_META, totalSeconds} from '../../src/schema/project';
+import {DEFAULT_AUDIO, totalSeconds} from '../../src/schema/project';
+import {defaultTrackForStyle} from '../../src/schema/audioCatalog';
+import {styleName} from '../lib/focusStyles';
 import {Preview} from './Preview';
 import {Button, Card} from './ui';
 import {IdeaStep} from './steps/IdeaStep';
-import {PreviewAndEditStep} from './steps/PreviewAndEditStep';
+import {StoryboardStep} from './steps/StoryboardStep';
+import {AudioStep} from './steps/AudioStep';
 import {ExportStep} from './steps/ExportStep';
 
-const STEPS = [{title: 'الفكرة'}, {title: 'المعاينة'}, {title: 'التصدير'}];
+const STEPS = [
+  {title: 'الفكرة والصور', next: 'شوف الستوري بورد'},
+  {title: 'الستوري بورد', next: 'ظبّط الصوت'},
+  {title: 'الصوت', next: 'روح للتصدير'},
+  {title: 'التصدير', next: ''},
+];
 
 type Props = {
   project: Project;
@@ -15,74 +23,119 @@ type Props = {
   step: number;
   setStep: (step: number) => void;
   onExit: () => void;
-  apiKey: string;
-  onOpenSettings: () => void;
 };
 
-export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit, apiKey, onOpenSettings}) => {
-  const style =
-    MUTQIN_STYLES.find((item) => item.id === project.styleId) ?? STYLE_META.find((item) => item.id === project.styleId);
-  useEffect(() => { window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior}); }, [step]);
-  const next = (): void => setStep(Math.min(STEPS.length - 1, step + 1));
-  const prev = (): void => setStep(Math.max(0, step - 1));
+/**
+ * رحلة موشنا في ٤ خطوات: الفكرة والصور ← الستوري بورد ← الصوت ←
+ * التصدير. المعاينة حاضرة طول الرحلة (جنب المحتوى على الشاشات
+ * الكبيرة، وفوقه على الموبايل)، وشريط الإجراء السفلي فيه فعل
+ * أساسي واحد بس في كل خطوة.
+ */
+export const Wizard: React.FC<Props> = ({project, update, step, setStep, onExit}) => {
+  const [seek, setSeek] = useState<{frame: number; nonce: number} | null>(null);
+  useEffect(() => {
+    window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+  }, [step]);
+
+  // التراك المقترح لستايل المشروع شغال افتراضيًا من أول فتح المعالج —
+  // حتى لو المستخدم قفز للتصدير على طول، الفيديو ميطلعش من غير موسيقى
+  // إلا لو اختار «بدون موسيقى» بنفسه في خطوة الصوت.
+  useEffect(() => {
+    if (!project.audio?.musicTrackId && !project.audio?.musicId) {
+      const track = defaultTrackForStyle(project.styleId);
+      update((current) =>
+        current.audio?.musicTrackId || current.audio?.musicId
+          ? current
+          : {...current, audio: {...DEFAULT_AUDIO, ...current.audio, musicTrackId: track.id}},
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+
+  const safeStep = Math.min(Math.max(step, 0), STEPS.length - 1);
+  const hasScript = Boolean(project.script);
+  const canLeaveIdea = hasScript;
+  const next = (): void => setStep(Math.min(STEPS.length - 1, safeStep + 1));
+  const prev = (): void => setStep(Math.max(0, safeStep - 1));
+  const beats = project.storyboard?.beats.length ?? project.scenes.length;
 
   return (
     <div>
       <div className="wizard-head">
-        <Button variant="ghost" onClick={onExit}>
-          ← الرئيسية
+        <Button variant="ghost" small onClick={onExit}>
+          → مشاريعي
         </Button>
         <input
-          className="input"
-          style={{maxWidth: 260}}
+          className="input wizard-name"
           value={project.name}
           onChange={(event) => update((current) => ({...current, name: event.target.value}))}
           aria-label="اسم المشروع"
         />
-        <div className="spacer" />
+        <span className="saved-note">بيتحفظ لوحده على جهازك</span>
       </div>
 
-      <div className="steps">
-        {STEPS.map((item, index) => (
-          <button
-            key={item.title}
-            type="button"
-            className={`step-pill ${index === step ? 'active' : ''} ${index < step ? 'done' : ''}`}
-            onClick={() => setStep(index)}
-          >
-            <span className="num">{index + 1}</span>
-            {item.title}
-          </button>
-        ))}
-      </div>
+      <nav className="steps" aria-label="خطوات إنشاء الفيديو">
+        {STEPS.map((item, index) => {
+          const locked = index > 0 && !hasScript;
+          return (
+            <button
+              key={item.title}
+              type="button"
+              disabled={locked}
+              aria-current={index === safeStep ? 'step' : undefined}
+              title={locked ? 'أنشئ الفيديو الأول من خطوة الفكرة' : item.title}
+              className={`step-pill ${index === safeStep ? 'active' : ''} ${index < safeStep ? 'done' : ''}`}
+              onClick={() => setStep(index)}
+            >
+              <span className="num">{index < safeStep ? '✓' : index + 1}</span>
+              {item.title}
+            </button>
+          );
+        })}
+      </nav>
 
-      <div className={`wizard-body ${step === 1 ? 'single' : ''}`}>
+      <div className={`wizard-body ${safeStep === 0 ? 'step-idea' : ''}`}>
         <div>
-          {step === 0 ? (
-            <IdeaStep project={project} update={update} apiKey={apiKey} onOpenSettings={onOpenSettings} onNext={next} />
+          {safeStep === 0 ? <IdeaStep project={project} update={update} onNext={next} /> : null}
+          {safeStep === 1 ? (
+            <StoryboardStep
+              project={project}
+              update={update}
+              onSeek={(frame) => setSeek({frame, nonce: Date.now()})}
+            />
           ) : null}
-          {step === 1 ? <PreviewAndEditStep project={project} update={update} onNext={next} /> : null}
-          {step === 2 ? <ExportStep project={project} update={update} /> : null}
-
-          <div className="row between" style={{marginTop: 22}}>
-            <Button variant="secondary" onClick={prev} disabled={step === 0}>
-              الخطوة السابقة
-            </Button>
-{step < STEPS.length - 1 && !(step === 0 && !project.script) ? (
-              <Button variant="primary" onClick={next}>الخطوة الجاية</Button>
-            ) : <span className="small">{step === 0 ? 'أنشئ الفيديو الأول عشان تكمّل' : 'دي آخر خطوة — حمّل الفيديو من فوق'}</span>}
-          </div>
+          {safeStep === 2 ? <AudioStep project={project} update={update} /> : null}
+          {safeStep === 3 ? <ExportStep project={project} /> : null}
         </div>
 
-{step !== 1 ? (<aside className="preview-panel">
+        <aside className="preview-panel" aria-label="معاينة الفيديو">
           <Card style={{padding: 14}}>
-            <Preview project={project} autoPlay />
-            <div className="row between" style={{marginTop: 10}}>
-              <span className="small">{style?.name ?? project.styleId}</span>
-              <span className="small">{(project.script ? totalSeconds(project) : project.targetSeconds ?? totalSeconds(project)).toFixed(1)} ث</span>
+            <Preview project={project} autoPlay seek={seek} />
+            <div className="preview-meta">
+              <span>
+                {styleName(project.styleId)} · {beats} مشاهد
+              </span>
+              <span className="mono">{totalSeconds(project).toFixed(1)}s</span>
             </div>
           </Card>
-        </aside>) : null}
+        </aside>
+      </div>
+
+      <div className="action-bar">
+        <Button variant="secondary" onClick={prev} disabled={safeStep === 0}>
+          السابق
+        </Button>
+        {safeStep < STEPS.length - 1 ? (
+          safeStep === 0 && !canLeaveIdea ? (
+            <span className="action-hint">أنشئ الفيديو من فوق الأول، وبعدين نكمّل للستوري بورد</span>
+          ) : (
+            <Button variant="primary" onClick={next}>
+              {STEPS[safeStep].next} ‹
+            </Button>
+          )
+        ) : (
+          <span className="action-hint">دي آخر خطوة — حمّل الفيديو من فوق وشاركه</span>
+        )}
       </div>
     </div>
   );

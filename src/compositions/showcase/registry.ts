@@ -22,7 +22,17 @@ export type ShowcaseEntry = {
   Component: React.ComponentType<Record<string, unknown>>;
   durationInFrames: number;
   fps: number;
+  /** مخفي من الاختيار والمعرض (تركيز المنتج) — الكود والرندر زي ما هما. */
+  hidden?: boolean;
 };
+
+/**
+ * تركيز المنتج على ٣ ستايلات للإعلانات: تايبو حركي + بينتو + زجاج.
+ * الورق والاسكتش والخريطة مخفيين من الواجهة بس؛ مشاريع قديمة بيهم
+ * بتفضل تترندر عادي لأن الكومبوزيشنز والسكينز موجودة.
+ */
+export const FOCUS_STYLE_IDS: StyleId[] = ['typo', 'bento', 'glass'];
+export const HIDDEN_STYLE_IDS: StyleId[] = ['paper', 'doodle', 'map'];
 
 /**
  * مشهد العرض لكل نمط من سلسلة متقن: نفس الكومبوزيشن اللي بيترندر من
@@ -39,6 +49,7 @@ export const SHOWCASES: ShowcaseEntry[] = [
   },
   {
     styleId: 'paper',
+    hidden: true,
     name: 'كولاج وقصاصات',
     tagline: 'ورق حقيقي',
     Component: PaperShowcase as unknown as React.ComponentType<Record<string, unknown>>,
@@ -55,6 +66,7 @@ export const SHOWCASES: ShowcaseEntry[] = [
   },
   {
     styleId: 'map',
+    hidden: true,
     name: 'خريطة وبيانات',
     tagline: 'المكان ثم المقدار',
     Component: DocumentaryShowcase as unknown as React.ComponentType<Record<string, unknown>>,
@@ -71,6 +83,7 @@ export const SHOWCASES: ShowcaseEntry[] = [
   },
   {
     styleId: 'doodle',
+    hidden: true,
     name: 'اسكتش ورقي',
     tagline: 'القلم بيفكر',
     Component: DoodleShowcase as unknown as React.ComponentType<Record<string, unknown>>,
@@ -81,3 +94,6 @@ export const SHOWCASES: ShowcaseEntry[] = [
 
 export const showcaseSize = (format: ShowcaseFormat): {width: number; height: number} =>
   format === 'vertical' ? {width: 1080, height: 1920} : {width: 1920, height: 1080};
+
+/** اللي بيظهر في المعرض والاختيار — المخفي برّه، والكل في SHOWCASES. */
+export const VISIBLE_SHOWCASES: ShowcaseEntry[] = SHOWCASES.filter((entry) => !entry.hidden);

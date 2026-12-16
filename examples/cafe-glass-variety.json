@@ -1,0 +1,145 @@
+{
+ "schemaVersion": 1,
+ "id": "cafe-glass-variety",
+ "name": "كافيه — عرض زجاج",
+ "idea": "عرض كافيه خصم",
+ "language": "ar",
+ "styleId": "glass",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "scenes": [
+  {
+   "id": "scene-1",
+   "type": "title",
+   "seconds": 4,
+   "title": "برجر على أصوله",
+   "subtitle": "خصم النهارده على البرجر",
+   "items": [],
+   "bigNumber": "",
+   "imageUrl": ""
+  }
+ ],
+ "engine": "dynamic",
+ "storyboard": {
+  "title": "برجر على أصوله",
+  "logline": "خصم النهارده على البرجر",
+  "beats": [
+   {
+    "id": "b1",
+    "purpose": "العرض",
+    "spoken": "خصم تلاتين في المية على البرجر النهارده بس",
+    "headline": "خصم النهارده بس",
+    "subline": "",
+    "visual": "offer",
+    "items": [
+     {
+      "label": "على البرجر",
+      "value": "30%",
+      "note": "120 جنيه"
+     }
+    ],
+    "bigValue": "30%",
+    "emphasis": "خصم",
+    "motion": "pop",
+    "transition": "none",
+    "sfx": "impact",
+    "weight": 1.15,
+    "seconds": 3.8,
+    "layout": "burst"
+   },
+   {
+    "id": "b2",
+    "purpose": "التحول",
+    "spoken": "من جوع آخر اليوم لشبع على أصوله",
+    "headline": "الفرق واضح",
+    "subline": "",
+    "visual": "slider",
+    "items": [
+     {
+      "label": "قبل: جوعان"
+     },
+     {
+      "label": "بعد: شبعان"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "الفرق",
+    "motion": "slide",
+    "transition": "push",
+    "sfx": "whoosh",
+    "weight": 1,
+    "seconds": 3.8,
+    "layout": "frame"
+   },
+   {
+    "id": "b3",
+    "purpose": "الإلحاح",
+    "spoken": "العرض شغال تمانية وأربعين ساعة بس",
+    "headline": "الوقت بيجري",
+    "subline": "الحق قبل ما يخلص",
+    "visual": "countdown",
+    "items": [
+     {
+      "label": "للكل النهارده"
+     }
+    ],
+    "bigValue": "48",
+    "emphasis": "بيجري",
+    "motion": "count",
+    "transition": "fade",
+    "sfx": "tick",
+    "weight": 1,
+    "seconds": 3.6,
+    "layout": "center"
+   },
+   {
+    "id": "b4",
+    "purpose": "الدعوة",
+    "spoken": "اطلب دلوقتي وخلي العشا علينا",
+    "headline": "اطلب دلوقتي",
+    "subline": "التوصيل لحد بابك",
+    "visual": "cta",
+    "items": [
+     {
+      "label": "اطلب دلوقتي"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "دلوقتي",
+    "motion": "pop",
+    "transition": "zoom",
+    "sfx": "chime",
+    "weight": 1,
+    "seconds": 3.8,
+    "layout": "bottom"
+   }
+  ]
+ },
+ "script": null,
+ "scriptSource": "manual",
+ "targetSeconds": 15,
+ "voice": {
+  "enabled": false,
+  "provider": "none",
+  "note": ""
+ },
+ "audio": {
+  "muted": false,
+  "sfxVolume": 0.9,
+  "musicTrackId": "energetic-pop",
+  "musicId": null,
+  "musicVolume": 0.75,
+  "ducking": true,
+  "voiceEnabled": false,
+  "voiceName": "Kore",
+  "voiceId": null,
+  "voiceVolume": 1,
+  "voiceSpeed": 1.05,
+  "extendToVoice": true
+ },
+ "createdAt": "2026-12-15T00:00:00.000Z",
+ "updatedAt": "2026-12-15T00:00:00.000Z"
+}

@@ -18,9 +18,86 @@ export const VISUAL_TYPES = [
   'card-stack',
   'chart-bars',
   'quote',
+  'photo',
+  'offer',
+  'stars',
+  'phone',
+  'logo',
+  'countdown',
+  'slider',
+  'spotlight',
   'cta',
 ] as const;
 export type VisualType = (typeof VISUAL_TYPES)[number];
+
+/**
+ * تخطيطات البيت: نفس الفيجوال بيتركّب بأكتر من طريقة (محاذاة/مقياس/
+ * اتجاه دخول/معالجة خلفية) عشان فيديوهين بنفس الستايل ميطلعوش نسخة
+ * واحدة. الاختيار الافتراضي seeded من محتوى الستوري بورد + رقم البيت:
+ * فكرة مختلفة = تركيبة مختلفة، ونفس المشروع ثابت كل مرة.
+ */
+export const LAYOUT_VARIANTS = [
+  'center',
+  'start',
+  'end',
+  'top',
+  'bottom',
+  'split',
+  'full',
+  'frame',
+  'grid',
+  'burst',
+] as const;
+export type LayoutVariant = (typeof LAYOUT_VARIANTS)[number];
+
+/** التخطيطات المناسبة لكل فيجوال — منها بنختار بالـseed لو الموديل مبعتش. */
+const LAYOUTS_FOR: Record<VisualType, LayoutVariant[]> = {
+  'hero-word': ['center', 'start', 'bottom', 'split'],
+  'stat-counter': ['center', 'start', 'grid'],
+  checklist: ['start', 'grid', 'center'],
+  comparison: ['center', 'split'],
+  'map-route': ['start', 'full'],
+  'card-stack': ['start', 'center', 'grid'],
+  'chart-bars': ['start', 'bottom'],
+  quote: ['center', 'start'],
+  photo: ['full', 'frame', 'split'],
+  offer: ['burst', 'center', 'start'],
+  stars: ['center', 'start'],
+  phone: ['split', 'center', 'end'],
+  logo: ['center', 'frame'],
+  countdown: ['center', 'burst', 'start'],
+  slider: ['full', 'frame'],
+  spotlight: ['center', 'split', 'top'],
+  cta: ['center', 'bottom', 'start'],
+};
+
+/** هاش ثابت (FNV-1a) — نفس النص دايمًا نفس الرقم، من غير عشوائية. */
+export const seededHash = (text: string): number => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+};
+
+/** بذرة البيت: عنوان الستوري بورد + محتوى البيت + موضعه. */
+export const beatSeed = (
+  boardTitle: string,
+  beat: Pick<StoryboardBeat, 'headline' | 'visual'>,
+  index: number,
+): number => seededHash(`${boardTitle}|${index}|${beat.visual}|${beat.headline}`);
+
+export const layoutForBeat = (
+  boardTitle: string,
+  beat: Pick<StoryboardBeat, 'headline' | 'visual' | 'layout'>,
+  index: number,
+): LayoutVariant => {
+  const declared = oneOf(beat.layout, LAYOUT_VARIANTS);
+  if (declared) return declared;
+  const options = LAYOUTS_FOR[beat.visual] ?? ['center'];
+  return options[beatSeed(boardTitle, beat, index) % options.length];
+};
 
 export const MOTION_KINDS = [
   'rise',
@@ -76,6 +153,10 @@ export type StoryboardBeat = {
   motion: MotionKind;
   transition: TransitionKind;
   sfx: SfxCue;
+  /** صورة من صور المشروع المرفوعة (project.images) — غايبة = placeholder مصمم. */
+  imageIndex?: number;
+  /** تخطيط مفضّل (LAYOUT_VARIANTS) — غايب = اختيار seeded من المحتوى. */
+  layout?: string;
   /** وزن الأهمية النسبي 0.5..2 — بيأثر على توزيع المدة. */
   weight: number;
   /** مدة البيت بالثواني، مشتقة من طول الـspoken ومظبوطة على الهدف. */
@@ -141,6 +222,14 @@ const DEFAULT_MOTION: Record<VisualType, MotionKind> = {
   'card-stack': 'flip',
   'chart-bars': 'rise',
   quote: 'rise',
+  photo: 'zoom',
+  offer: 'pop',
+  stars: 'stagger',
+  phone: 'slide',
+  logo: 'zoom',
+  countdown: 'count',
+  slider: 'slide',
+  spotlight: 'zoom',
   cta: 'pop',
 };
 
@@ -153,6 +242,14 @@ const DEFAULT_SFX: Record<VisualType, SfxCue> = {
   'card-stack': 'pop',
   'chart-bars': 'tick',
   quote: 'shimmer',
+  photo: 'shimmer',
+  offer: 'impact',
+  stars: 'chime',
+  phone: 'pop',
+  logo: 'shimmer',
+  countdown: 'tick',
+  slider: 'whoosh',
+  spotlight: 'riser',
   cta: 'chime',
 };
 
@@ -238,6 +335,85 @@ const assignSeconds = (beats: StoryboardBeat[], targetSeconds?: number): void =>
 };
 
 /**
+ * عدد البيتز بيكبر مع المدة: ١٥ث = ٣-٤، ٣٠ث = ٥-٦، ٤٥ث = ٧-٨.
+ * ده سقف بس — لو الموديل بعت أقل مش بنخترع بيتز من عندنا، ولو بعت
+ * أكتر بنقص من الوسط ونحافظ على الافتتاح والدعوة وتنوّع الفيجوالز.
+ */
+export const maxBeatsForSeconds = (targetSeconds?: number): number => {
+  if (!targetSeconds || !Number.isFinite(targetSeconds)) return BEATS_MAX;
+  if (targetSeconds <= 18) return 4;
+  if (targetSeconds <= 37) return 6;
+  return BEATS_MAX;
+};
+
+const pickBeats = (source: Record<string, unknown>[], max: number): Record<string, unknown>[] => {
+  if (source.length <= max) return source;
+  const first = source[0];
+  const last = source[source.length - 1];
+  const middle = source.slice(1, -1);
+  const kept: Record<string, unknown>[] = [];
+  const seenVisuals = new Set<string>([String(first.visual ?? ''), String(last.visual ?? '')]);
+  // الأولوية للبيتز اللي فيجوالها جديد، وبعدين نكمّل بالترتيب الأصلي.
+  for (const entry of middle) {
+    if (kept.length >= max - 2) break;
+    const visual = String(entry.visual ?? '');
+    if (!seenVisuals.has(visual)) {
+      kept.push(entry);
+      seenVisuals.add(visual);
+    }
+  }
+  for (const entry of middle) {
+    if (kept.length >= max - 2) break;
+    if (!kept.includes(entry)) kept.push(entry);
+  }
+  kept.sort((a, b) => middle.indexOf(a) - middle.indexOf(b));
+  return [first, ...kept, last];
+};
+
+/**
+ * بديل لفيجوال مكرر حسب محتوى البيت نفسه (مش بديل ثابت): أرقام تبقى
+ * عرض/عدّاد، عناصر تبقى كروت/مقارنة/أعمدة، صورة تبقى سبوت لايت...
+ * والاختيار seeded من العنوان عشان أفكار مختلفة تتبدّل بشكل مختلف.
+ */
+const alternativeVisual = (beat: StoryboardBeat, index: number, avoid: Set<VisualType>): VisualType => {
+  const hasNumber = /\d|[٠-٩]/.test(beat.bigValue || beat.headline);
+  const pool: VisualType[] = [];
+  if (beat.imageIndex !== undefined) pool.push('spotlight', 'photo', 'phone');
+  if (hasNumber) pool.push('offer', 'stat-counter', 'countdown', 'chart-bars');
+  if (beat.items.length >= 2) pool.push('card-stack', 'comparison', 'chart-bars', 'checklist');
+  if (beat.items.length === 1) pool.push('card-stack', 'checklist');
+  pool.push('quote', 'stars', 'spotlight', 'hero-word');
+  const fresh = pool.filter((visual) => !avoid.has(visual) && visual !== 'cta');
+  const options = fresh.length > 0 ? fresh : pool.filter((visual) => visual !== 'cta');
+  return options[seededHash(`${beat.headline}|${index}`) % options.length];
+};
+
+/**
+ * ضد التكرار: مفيش فيجوالين زي بعض ورا بعض، ومفيش فيجوال بيظهر أكتر
+ * من مرتين في الفيديو كله. اللي يتكرر بيتبدّل لبديل يناسب محتواه مع
+ * الحفاظ على النص والنية — والدعوة الأخيرة ثابتة.
+ */
+const antiRepeat = (beats: StoryboardBeat[]): void => {
+  const counts = new Map<VisualType, number>();
+  beats.forEach((beat, index) => {
+    const isLast = index === beats.length - 1;
+    if (!isLast) {
+      const previous = index > 0 ? beats[index - 1].visual : null;
+      const overused = (counts.get(beat.visual) ?? 0) >= 2;
+      if (beat.visual === previous || overused || beat.visual === 'cta') {
+        const avoid = new Set<VisualType>([beat.visual, 'cta']);
+        if (previous) avoid.add(previous);
+        for (const [visual, count] of counts) if (count >= 2) avoid.add(visual);
+        beat.visual = alternativeVisual(beat, index, avoid);
+        beat.motion = DEFAULT_MOTION[beat.visual];
+        beat.sfx = DEFAULT_SFX[beat.visual];
+      }
+    }
+    counts.set(beat.visual, (counts.get(beat.visual) ?? 0) + 1);
+  });
+};
+
+/**
  * تظبيط ستوري بورد راجع من Gemini (أو أي JSON) على حدود المحرك:
  * enums صالحة ببدائل حسب الموضع (الأول hero-word والأخير cta دايمًا)،
  * نصوص مقصوصة على حدود الشاشة، ومدد مشتقة من طول التعليق.
@@ -252,11 +428,8 @@ export const fitStoryboard = (
 
     const source = raw.beats.filter(isRecord);
     if (source.length === 0) return null;
-    // زيادة عن الحد: بنحافظ على الأول والأخير (الدعوة) ونقص من الوسط.
-    const picked =
-      source.length <= BEATS_MAX
-        ? source
-        : [...source.slice(0, BEATS_MAX - 1), source[source.length - 1]];
+    // السقف حسب المدة المستهدفة، والقصّ من الوسط مع حفظ التنوّع.
+    const picked = pickBeats(source, maxBeatsForSeconds(opts?.targetSeconds));
 
     const beats: StoryboardBeat[] = [];
     const usedIds = new Set<string>();
@@ -279,15 +452,34 @@ export const fitStoryboard = (
         );
       }
 
+      const imageIndexRaw = Number(entry.imageIndex);
+      const imageIndex =
+        Number.isInteger(imageIndexRaw) && imageIndexRaw >= 0 ? imageIndexRaw : undefined;
+      const layout = oneOf(entry.layout, LAYOUT_VARIANTS) ?? undefined;
+
       let visual = oneOf(entry.visual, VISUAL_TYPES);
       if (!visual) {
+        // الافتراضي حسب المحتوى وبذرة العنوان — مش hero ثم نقاط دايمًا.
+        const seed = seededHash(`${headline}|${index}`);
         if (isLast) visual = 'cta';
-        else if (isFirst) visual = 'hero-word';
+        else if (imageIndex !== undefined) visual = (['photo', 'spotlight', 'phone'] as const)[seed % 3];
+        else if (bigValue && /%|٪|خصم/.test(`${bigValue} ${headline}`)) visual = 'offer';
         else if (bigValue) visual = 'stat-counter';
-        else if (items.length > 0) visual = 'checklist';
-        else visual = 'hero-word';
+        else if (items.length >= 2)
+          visual = (['checklist', 'card-stack', 'comparison', 'chart-bars'] as const)[seed % 4];
+        else if (items.length === 1) visual = seed % 2 ? 'card-stack' : 'checklist';
+        else if (isFirst) visual = (['hero-word', 'spotlight', 'quote'] as const)[seed % 3];
+        else visual = (['quote', 'hero-word', 'stars', 'spotlight'] as const)[seed % 4];
       }
       if (isLast) visual = 'cta'; // آخر بيت دعوة دايمًا مهما قال الموديل
+      // افتتاحية hero-word هي الافتراضي اللي الموديل بيكرره: لو العنوان
+      // نفسه فيه رقم/خصم أو صورة مرفقة، الافتتاح بيبقى عرض/صورة —
+      // نفس النية (خطاف) بتركيبة مختلفة حسب الفكرة.
+      if (isFirst && !isLast && visual === 'hero-word') {
+        if (imageIndex !== undefined) visual = 'spotlight';
+        else if (bigValue && /%|٪|خصم/.test(`${bigValue} ${headline}`)) visual = 'offer';
+        else if (bigValue && /\d|[٠-٩]/.test(bigValue)) visual = 'stat-counter';
+      }
 
       let id = clampText(entry.id, 64).replace(/\s+/g, '-');
       if (!id || usedIds.has(id)) id = `beat-${index + 1}`;
@@ -309,12 +501,21 @@ export const fitStoryboard = (
         sfx: oneOf(entry.sfx, SFX_CUES) ?? DEFAULT_SFX[visual],
         weight: clampWeight(entry.weight),
         seconds: 0, // بتتحسب تحت بعد ما كل البيتز تتجمع
+        ...(imageIndex !== undefined ? {imageIndex} : {}),
+        ...(layout ? {layout} : {}),
       });
     });
 
     if (beats.length === 0) return null;
     // لو بيتز فاضية اتشالت من الآخر، الجديد الأخير لازم يبقى دعوة برضه.
     beats[beats.length - 1].visual = 'cta';
+    antiRepeat(beats);
+    // تخطيط لكل بيت: المعلن زي ما هو، والغايب seeded من المحتوى —
+    // فبيتثبّت في الستوري بورد نفسه ويفضل مستقر في كل رندر.
+    const boardTitle = clampText(raw.title, TITLE_MAX) || clampText(opts?.fallbackTitle, TITLE_MAX);
+    beats.forEach((beat, index) => {
+      if (!beat.layout) beat.layout = layoutForBeat(boardTitle, beat, index);
+    });
 
     assignSeconds(beats, opts?.targetSeconds);
 
@@ -351,6 +552,15 @@ const VISUAL_FOR_BEAT_TYPE: Record<string, VisualType> = {
   cta: 'cta',
 };
 
+/** سكربت قديم: النقاط مش checklist دايمًا — بتتنوّع seeded من العنوان. */
+const visualForScriptBeat = (type: string, title: string, index: number): VisualType => {
+  if (type === 'feature' || type === 'bullets') {
+    const options: VisualType[] = ['checklist', 'card-stack', 'comparison', 'chart-bars'];
+    return options[seededHash(`${title}|${index}`) % options.length];
+  }
+  return VISUAL_FOR_BEAT_TYPE[type] ?? 'hero-word';
+};
+
 const looksLikeLink = (text: string): boolean =>
   /(https?:\/\/|www\.|\.(app|com|net|io|co|eg)\b|@)/i.test(text);
 
@@ -360,7 +570,7 @@ const looksLikeLink = (text: string): boolean =>
  */
 export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number): Storyboard => {
   const source = Array.isArray(script?.beats) ? script.beats : [];
-  const beats = source.map((beat) => {
+  const beats = source.map((beat, beatIndex) => {
     const subtitle = clean(beat.subtitle);
     const items = (Array.isArray(beat.items) ? beat.items : []).filter((item) => clean(item));
     const spokenParts = [clean(beat.title)];
@@ -375,7 +585,7 @@ export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number)
       spoken: spokenParts.filter(Boolean).join('، '),
       headline: clean(beat.title),
       subline: subtitle,
-      visual: VISUAL_FOR_BEAT_TYPE[beat.type] ?? 'hero-word',
+      visual: visualForScriptBeat(beat.type, clean(beat.title), beatIndex),
       items: items.map((label) => ({label: clean(label)})),
       bigValue: clean(beat.bigNumber),
       emphasis: '',
@@ -416,3 +626,20 @@ export const storyboardFromScript = (script: ScriptLike, targetSeconds?: number)
 
 export const storyboardSeconds = (board: Storyboard): number =>
   Math.round(board.beats.reduce((sum, beat) => sum + (beat.seconds || 0), 0) * 100) / 100;
+
+/** الحركة والمؤثر الافتراضيين لفيجوال — بيستخدمهم محرر الستوري بورد لما المستخدم يبدّل نوع البيت. */
+export const defaultsForVisual = (visual: VisualType): {motion: MotionKind; sfx: SfxCue} => ({
+  motion: DEFAULT_MOTION[visual],
+  sfx: DEFAULT_SFX[visual],
+});
+
+/**
+ * إعادة توقيت بعد تعديل المستخدم لنص التعليق: نفس توزيع fitStoryboard
+ * (من طول الـspoken والوزن على المدة المستهدفة) من غير ما نلمس
+ * الفيجوالز أو النصوص — التعديل اليدوي مبيتفرضش عليه ضد-تكرار.
+ */
+export const retimeStoryboard = (board: Storyboard, targetSeconds?: number): Storyboard => {
+  const beats = board.beats.map((beat) => ({...beat, items: beat.items.map((item) => ({...item}))}));
+  assignSeconds(beats, targetSeconds);
+  return {...board, beats};
+};

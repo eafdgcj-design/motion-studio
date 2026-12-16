@@ -1,32 +1,35 @@
 import React, {useEffect, useRef, useState} from 'react';
 import type {Project} from '../src/schema/project';
 import {createProject, validateProject} from '../src/schema/project';
+import {BRAND} from './lib/brand';
 import {Home} from './components/Home';
 import {Wizard} from './components/Wizard';
 import {ProjectsPage} from './components/ProjectsPage';
-import {SettingsPage} from './components/SettingsPage';
 import {StyleGallery} from './components/StyleGallery';
-import {deleteProject, getGeminiKey, loadProjects, saveProject, setGeminiKey} from './lib/storage';
+import {LogoMark} from './components/ui';
+import {deleteProject, loadProjects, saveProject} from './lib/storage';
 import {loadUiFonts} from './lib/uiFonts';
 import {maybeAutoRender} from './lib/autorender';
 import {audioUrl} from './lib/audioLibrary';
 
-export type Route =
-  | {name: 'home'}
-  | {name: 'projects'}
-  | {name: 'settings'}
-  | {name: 'styles'}
-  | {name: 'wizard'; step: number};
+type PageName = 'home' | 'projects' | 'styles';
+export type Route = {name: PageName} | {name: 'wizard'; step: number};
 
+/**
+ * موشنا | Motionna — هيكل التطبيق: ٣ صفحات (الرئيسية، الستايلات،
+ * مشاريعي) ومعالج ٤ خطوات. مفيش صفحة إعدادات: المفتاح على السيرفر
+ * والحفظ محلي تلقائي، فحالة المولّد والبيانات عايشة في «مشاريعي».
+ * على الموبايل التنقّل سفلي، وداخل المعالج بيحل محله شريط الإجراء.
+ */
 export const App: React.FC = () => {
   const [route, setRoute] = useState<Route>({name: 'home'});
   const [projects, setProjects] = useState<Project[]>(() => loadProjects());
   const [current, setCurrent] = useState<Project | null>(null);
-  const [apiKey, setApiKey] = useState<string>(() => getGeminiKey());
   const [toast, setToast] = useState<string>('');
 
   useEffect(() => {
     void loadUiFonts();
+    document.title = `${BRAND.full} — من فكرة لفيديو موشن`;
   }, []);
 
   // روابط الموسيقى/التعليق blob مش بتتحفظ، فبنعيد بناءها من المكتبة أول ما المشروع يفتح.
@@ -40,7 +43,10 @@ export const App: React.FC = () => {
       if (cancelled) return;
       setCurrent((value) =>
         value && value.id === current.id
-          ? {...value, audio: {...value.audio!, musicUrl: music ?? value.audio?.musicUrl, voiceUrl: voice ?? value.audio?.voiceUrl}}
+          ? {
+              ...value,
+              audio: {...value.audio!, musicUrl: music ?? value.audio?.musicUrl, voiceUrl: voice ?? value.audio?.voiceUrl},
+            }
           : value,
       );
     })();
@@ -58,12 +64,11 @@ export const App: React.FC = () => {
     void maybeAutoRender(current);
   }, [current]);
 
-  // Deep link: /?route=styles opens the style gallery directly.
+  // Deep link: /?route=styles|projects opens that page (settings القديمة بتروح لمشاريعي).
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('route');
-    if (param === 'styles' || param === 'projects' || param === 'settings') {
-      setRoute({name: param} as Route);
-    }
+    if (param === 'styles' || param === 'projects') setRoute({name: param});
+    else if (param === 'settings') setRoute({name: 'projects'});
   }, []);
 
   // Share link: /?project=examples/x.json opens that project straight away.
@@ -81,7 +86,7 @@ export const App: React.FC = () => {
         const opened = {...parsed.project, id: createProject().id, updatedAt: new Date().toISOString()};
         setProjects(saveProject(opened));
         setCurrent(opened);
-        setRoute({name: 'wizard', step: 0});
+        setRoute({name: 'wizard', step: opened.script ? 1 : 0});
         setToast('اتفتح المشروع من اللينك');
       } catch {
         if (!cancelled) setToast('مش قادر أفتح المشروع من اللينك');
@@ -109,7 +114,8 @@ export const App: React.FC = () => {
     const found = projects.find((project) => project.id === id);
     if (!found) return;
     setCurrent(found);
-    setRoute({name: 'wizard', step: 0});
+    // مشروع له سيناريو بيفتح على الستوري بورد على طول، مش من الأول.
+    setRoute({name: 'wizard', step: found.script ? 1 : 0});
   };
 
   // الحفظ بيحصل هنا مش جوه update: لو حصل تحديثين ورا بعض في نفس اللحظة،
@@ -163,34 +169,41 @@ export const App: React.FC = () => {
     reader.readAsText(file);
   };
 
-  const saveKey = (key: string): void => {
-    setGeminiKey(key);
-    setApiKey(key.trim());
-    setToast(key.trim() ? 'اتحفظ المفتاح على الجهاز ده بس' : 'اتمسح المفتاح');
-  };
+  useEffect(() => {
+    window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
+  }, [route.name]);
+  const navTo = (name: PageName): void => setRoute({name});
+  const inWizard = route.name === 'wizard' && current !== null;
 
-  useEffect(() => { window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior}); }, [route.name]);
-  const navTo = (name: 'home' | 'projects' | 'settings' | 'styles'): void => setRoute({name} as Route);
+  const NAV: Array<{name: PageName; label: string; icon: string}> = [
+    {name: 'home', label: 'الرئيسية', icon: '⌂'},
+    {name: 'styles', label: 'الستايلات', icon: '▦'},
+    {name: 'projects', label: 'مشاريعي', icon: '▤'},
+  ];
 
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => navTo('home')} type="button">
-          <span className="brand-mark">M</span>
-          استوديو الموشن
+        <button className="brand" onClick={() => navTo('home')} type="button" aria-label={`${BRAND.full} — الرئيسية`}>
+          <LogoMark size={38} />
+          <span>
+            <span className="brand-name">{BRAND.nameAr}</span>
+            <span className="brand-en">{BRAND.nameEn}</span>
+          </span>
         </button>
-        <nav className="nav">
-          <button className={route.name === 'home' ? 'active' : ''} onClick={() => navTo('home')} type="button">
-            الرئيسية
-          </button>
-          <button className={route.name === 'styles' ? 'active' : ''} onClick={() => navTo('styles')} type="button">
-            الأنماط
-          </button>
-          <button className={route.name === 'projects' ? 'active' : ''} onClick={() => navTo('projects')} type="button">
-            المشاريع
-          </button>
-          <button className={route.name === 'settings' ? 'active' : ''} onClick={() => navTo('settings')} type="button">
-            الإعدادات
+        <nav className="nav" aria-label="التنقل الرئيسي">
+          {NAV.map((item) => (
+            <button
+              key={item.name}
+              className={route.name === item.name ? 'active' : ''}
+              onClick={() => navTo(item.name)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+          <button className="nav-new" onClick={startProject} type="button">
+            + فيديو جديد
           </button>
         </nav>
       </header>
@@ -202,19 +215,17 @@ export const App: React.FC = () => {
             onNew={startProject}
             onOpen={openProject}
             onProjects={() => navTo('projects')}
-            onSettings={() => navTo('settings')}
+            onStyles={() => navTo('styles')}
           />
         ) : null}
 
-        {route.name === 'wizard' && current ? (
+        {inWizard ? (
           <Wizard
             project={current}
             update={update}
             step={route.step}
             setStep={(step) => setRoute({name: 'wizard', step})}
-            onExit={() => navTo('home')}
-            apiKey={apiKey}
-            onOpenSettings={() => navTo('settings')}
+            onExit={() => navTo('projects')}
           />
         ) : null}
 
@@ -230,31 +241,48 @@ export const App: React.FC = () => {
             onImport={importProject}
           />
         ) : null}
-
-        {route.name === 'settings' ? (
-          <SettingsPage apiKey={apiKey} onSave={saveKey} projectsCount={projects.length} />
-        ) : null}
       </main>
 
-      <footer className="footer">
-        استوديو الموشن · كل حاجة بتتحفظ على جهازك
-      </footer>
+      {!inWizard ? (
+        <>
+          <footer className="footer">
+            {BRAND.full} · {BRAND.tagline} · كل حاجة بتتحفظ على جهازك
+          </footer>
+          <nav className="bottom-nav" aria-label="التنقل الرئيسي">
+            <button type="button" className={route.name === 'home' ? 'active' : ''} onClick={() => navTo('home')}>
+              <span className="bn-icon" aria-hidden="true">
+                ⌂
+              </span>
+              الرئيسية
+            </button>
+            <button type="button" className={route.name === 'styles' ? 'active' : ''} onClick={() => navTo('styles')}>
+              <span className="bn-icon" aria-hidden="true">
+                ▦
+              </span>
+              الستايلات
+            </button>
+            <button type="button" className="bn-new" onClick={startProject}>
+              <span className="bn-icon" aria-hidden="true">
+                +
+              </span>
+              فيديو جديد
+            </button>
+            <button
+              type="button"
+              className={route.name === 'projects' ? 'active' : ''}
+              onClick={() => navTo('projects')}
+            >
+              <span className="bn-icon" aria-hidden="true">
+                ▤
+              </span>
+              مشاريعي
+            </button>
+          </nav>
+        </>
+      ) : null}
 
       {toast ? (
-        <div
-          style={{
-            position: 'fixed',
-            insetInlineStart: 20,
-            bottom: 20,
-            background: '#0f1728',
-            border: '1px solid var(--line)',
-            borderRadius: 14,
-            padding: '12px 18px',
-            zIndex: 50,
-            boxShadow: '0 18px 40px rgba(0,0,0,0.45)',
-            fontSize: 14,
-          }}
-        >
+        <div className="toast" role="status" aria-live="polite">
           {toast}
         </div>
       ) : null}

@@ -1,0 +1,202 @@
+{
+ "schemaVersion": 1,
+ "id": "app-glass-variety",
+ "name": "تطبيق خدمة — تنوّع زجاج",
+ "idea": "تطبيق حجز خدمة",
+ "language": "ar",
+ "styleId": "glass",
+ "format": {
+  "width": 1080,
+  "height": 1920,
+  "fps": 30
+ },
+ "scenes": [
+  {
+   "id": "scene-1",
+   "type": "title",
+   "seconds": 4,
+   "title": "خدمتك في دقيقتين",
+   "subtitle": "احجز وتابع من موبايلك",
+   "items": [],
+   "bigNumber": "",
+   "imageUrl": ""
+  }
+ ],
+ "engine": "dynamic",
+ "storyboard": {
+  "title": "خدمتك في دقيقتين",
+  "logline": "احجز وتابع من موبايلك",
+  "beats": [
+   {
+    "id": "b1",
+    "purpose": "المنتج",
+    "spoken": "كل خدمتك بقت في تطبيق واحد على موبايلك",
+    "headline": "خدمتك في جيبك",
+    "subline": "",
+    "visual": "phone",
+    "items": [
+     {
+      "label": "حجز سريع",
+      "value": "في دقيقتين"
+     },
+     {
+      "label": "تتبع مباشر",
+      "value": "خطوة بخطوة"
+     },
+     {
+      "label": "دفع عند الاستلام",
+      "value": "من غير كارت"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "جيبك",
+    "motion": "slide",
+    "transition": "none",
+    "sfx": "pop",
+    "weight": 1.15,
+    "seconds": 5.2,
+    "layout": "end"
+   },
+   {
+    "id": "b2",
+    "purpose": "الدليل",
+    "spoken": "أكتر من اتناشر ألف طلب اتنفذ لحد النهارده",
+    "headline": "طلبات اتنفذت فعلًا",
+    "subline": "",
+    "visual": "stat-counter",
+    "items": [
+     {
+      "label": "عميل راضي",
+      "value": "4.9"
+     }
+    ],
+    "bigValue": "12K+",
+    "emphasis": "فعلًا",
+    "motion": "count",
+    "transition": "fade",
+    "sfx": "tick",
+    "weight": 1,
+    "seconds": 4.8,
+    "layout": "start"
+   },
+   {
+    "id": "b3",
+    "purpose": "النمو",
+    "spoken": "الطلب بيزيد كل شهر والخدمة بتكبر معاه",
+    "headline": "بننمو كل شهر",
+    "subline": "",
+    "visual": "chart-bars",
+    "items": [
+     {
+      "label": "يناير",
+      "value": "40"
+     },
+     {
+      "label": "فبراير",
+      "value": "65"
+     },
+     {
+      "label": "مارس",
+      "value": "90"
+     },
+     {
+      "label": "أبريل",
+      "value": "120"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "بننمو",
+    "motion": "rise",
+    "transition": "wipe",
+    "sfx": "tick",
+    "weight": 1,
+    "seconds": 5.2,
+    "layout": "bottom"
+   },
+   {
+    "id": "b4",
+    "purpose": "الثقة",
+    "spoken": "عملاؤنا بيقيمونا أربعة وتسعة من خمسة",
+    "headline": "أحلى تجربة جربتها",
+    "subline": "عميل من دمنهور",
+    "visual": "stars",
+    "items": [],
+    "bigValue": "4.9",
+    "emphasis": "أحلى",
+    "motion": "stagger",
+    "transition": "fade",
+    "sfx": "chime",
+    "weight": 1,
+    "seconds": 4.8,
+    "layout": "center"
+   },
+   {
+    "id": "b5",
+    "purpose": "العرض",
+    "spoken": "أول طلب ليك عليه خصم خمسين في المية",
+    "headline": "أول طلب بنص التمن",
+    "subline": "",
+    "visual": "offer",
+    "items": [
+     {
+      "label": "خصم أول طلب",
+      "value": "50%"
+     }
+    ],
+    "bigValue": "50%",
+    "emphasis": "نص التمن",
+    "motion": "pop",
+    "transition": "push",
+    "sfx": "impact",
+    "weight": 1.1,
+    "seconds": 5.0,
+    "layout": "start"
+   },
+   {
+    "id": "b6",
+    "purpose": "الدعوة",
+    "spoken": "نزل التطبيق وابدأ أول طلب دلوقتي",
+    "headline": "ابدأ أول طلب",
+    "subline": "التحميل مجاني",
+    "visual": "cta",
+    "items": [
+     {
+      "label": "نزّل التطبيق"
+     }
+    ],
+    "bigValue": "",
+    "emphasis": "أول طلب",
+    "motion": "pop",
+    "transition": "zoom",
+    "sfx": "chime",
+    "weight": 1,
+    "seconds": 5.0,
+    "layout": "center"
+   }
+  ]
+ },
+ "script": null,
+ "scriptSource": "manual",
+ "targetSeconds": 30,
+ "voice": {
+  "enabled": false,
+  "provider": "none",
+  "note": ""
+ },
+ "audio": {
+  "muted": false,
+  "sfxVolume": 0.9,
+  "musicTrackId": "upbeat-corporate",
+  "musicId": null,
+  "musicVolume": 0.75,
+  "ducking": true,
+  "voiceEnabled": false,
+  "voiceName": "Kore",
+  "voiceId": null,
+  "voiceVolume": 1,
+  "voiceSpeed": 1.05,
+  "extendToVoice": true
+ },
+ "createdAt": "2026-12-15T00:00:00.000Z",
+ "updatedAt": "2026-12-15T00:00:00.000Z"
+}

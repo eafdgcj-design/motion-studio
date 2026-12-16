@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AbsoluteFill,
   Easing,
+  Img,
   Sequence,
   interpolate,
   spring,
@@ -12,7 +13,8 @@ import {
 import {Audio} from '@remotion/media';
 import type {Project} from '../../schema/project';
 import type {Storyboard, StoryboardBeat, VisualType} from '../../schema/storyboard';
-import {storyboardSeconds} from '../../schema/storyboard';
+import {beatSeed, layoutForBeat, storyboardSeconds} from '../../schema/storyboard';
+import type {LayoutVariant} from '../../schema/storyboard';
 import {skinFor, type Skin} from '../scenes/skins';
 import {ensureFonts} from '../fonts';
 import {musicGainAt, musicTrackById} from '../../schema/audioCatalog';
@@ -48,6 +50,16 @@ type Ctx = {
   s: number;
   isGlass: boolean;
   isKinetic: boolean;
+  isBento: boolean;
+  /** موضع البيت + بذرته: تركيبة مختلفة لكل فكرة، ثابتة لنفس المشروع. */
+  index: number;
+  seed: number;
+  /** ٠/١/٢ — نسخة التركيب جوّه الفيجوال (محاذاة/مقياس/دخول/خلفية). */
+  variant: number;
+  layout: LayoutVariant;
+  /** صورة البيت من صور المشروع، لو موجودة. */
+  image?: string;
+  boardTitle: string;
 };
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
@@ -215,6 +227,15 @@ const panelStyle = (ctx: Ctx, accent = false): React.CSSProperties => {
       boxShadow: `${10 * s}px ${10 * s}px 0 ${accent ? hexA(skin.accent2, 0.9) : hexA(skin.accent, 0.55)}`,
     };
   }
+  if (ctx.isBento) {
+    // بينتو: خلية UI بيضاء نظيفة بحواف كبيرة وظل قصير — مش بانل عام.
+    return {
+      background: accent ? skin.accent : skin.surface,
+      border: `${1.5 * s}px solid ${accent ? skin.accent : skin.border}`,
+      borderRadius: 30 * s,
+      boxShadow: `0 ${10 * s}px ${28 * s}px rgba(19,45,43,0.12)`,
+    };
+  }
   return {
     background: accent ? hexA(skin.accent, 0.12) : skin.surface,
     border: `${1.5 * s}px solid ${accent ? hexA(skin.accent, 0.55) : skin.border}`,
@@ -293,7 +314,9 @@ const Header: React.FC<{
   const {beat, skin, frame, fps, s} = ctx;
   const enter = springP(frame, fps, delay, SNAPPY);
   const sub = easeP(frame, delay + 10, delay + 24);
-  const centered = align === 'center';
+  // المحاذاة بتتبع تخطيط البيت لو اللي نادى محددش مركز صراحة.
+  const effectiveAlign = align === 'center' || ctx.layout === 'center' ? 'center' : 'right';
+  const centered = effectiveAlign === 'center';
   return (
     <div
       style={{
@@ -304,15 +327,32 @@ const Header: React.FC<{
         width: '100%',
       }}
     >
-      <div
-        style={{
-          width: (ctx.isKinetic ? 120 : 72) * s * clamp01(enter),
-          height: (ctx.isKinetic ? 14 : 9) * s,
-          borderRadius: 99 * s,
-          background: skin.accent,
-          boxShadow: ctx.isGlass ? `0 0 ${26 * s}px ${hexA(skin.accent, 0.7)}` : undefined,
-        }}
-      />
+      {ctx.isBento && beat.purpose ? (
+        <div
+          style={{
+            opacity: clamp01(enter),
+            transform: `translateY(${(1 - clamp01(enter)) * 20 * s}px)`,
+            background: hexA(skin.accent, 0.14),
+            color: skin.accent,
+            border: `${1.5 * s}px solid ${hexA(skin.accent, 0.35)}`,
+            borderRadius: 99 * s,
+            padding: `${10 * s}px ${28 * s}px`,
+            fontSize: 30 * s, fontWeight: 700, lineHeight: 1.3,
+          }}
+        >
+          {beat.purpose}
+        </div>
+      ) : (
+        <div
+          style={{
+            width: (ctx.isKinetic ? 120 : 72) * s * clamp01(enter),
+            height: (ctx.isKinetic ? 14 : 9) * s,
+            borderRadius: 99 * s,
+            background: skin.accent,
+            boxShadow: ctx.isGlass ? `0 0 ${26 * s}px ${hexA(skin.accent, 0.7)}` : undefined,
+          }}
+        />
+      )}
       <div
         style={{
           opacity: clamp01(enter),
@@ -320,7 +360,7 @@ const Header: React.FC<{
           width: '100%',
         }}
       >
-        <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, base)} align={align} />
+        <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, ctx.isKinetic ? base * 1.18 : base)} align={effectiveAlign} />
       </div>
       {showSubline && beat.subline ? (
         <div
@@ -331,7 +371,7 @@ const Header: React.FC<{
             fontWeight: 500,
             lineHeight: 1.55,
             color: skin.muted,
-            textAlign: align,
+            textAlign: effectiveAlign,
             maxWidth: 860 * s,
           }}
         >
@@ -392,55 +432,80 @@ const Chips: React.FC<{ctx: Ctx; items: StoryboardBeat['items']; delay?: number}
 };
 
 /**
- * خلفية البيت حسب خامة النمط: أوربز متدرجة ناعمة للزجاج، أشكال صلبة
- * جريئة للتايبو، وشبكة/نقط/ورق/خريطة لباقي الأنماط — كلها بتتحرك
- * ببطء عشان الكادر يفضل حي من غير ما يزاحم النص.
+ * خلفية البيت حسب لغة الستايل، وبنسخة مختلفة حسب بذرة البيت:
+ * زجاج = أوربز متدرجة بتتبدل أماكنها، تايبو = أشكال مسطحة وخطوط
+ * قطرية، بينتو = شبكة خلايا UI ملوّنة على خلفية فاتحة. كده نفس
+ * الستايل مش بيكرر نفس الكادر في كل بيت وكل فكرة.
  */
 const Backdrop: React.FC<{ctx: Ctx; index: number}> = ({ctx, index}) => {
-  const {skin, frame, s} = ctx;
-  const drift = Math.sin(frame / 55 + index * 1.7);
-  const drift2 = Math.cos(frame / 70 + index * 2.3);
+  const {skin, frame, s, variant} = ctx;
+  const drift = Math.sin(frame / 55 + index * 1.7 + variant);
+  const drift2 = Math.cos(frame / 70 + index * 2.3 + variant * 2);
+  const flip = variant === 1 ? -1 : 1;
   return (
     <AbsoluteFill style={{backgroundColor: skin.bg, overflow: 'hidden'}}>
       {ctx.isGlass ? (
         <>
           <AbsoluteFill
             style={{
-              background: `linear-gradient(180deg, ${hexA(skin.accent, 0.1)} 0%, transparent 42%, ${hexA(skin.accent2, 0.12)} 100%)`,
+              background:
+                variant === 2
+                  ? `linear-gradient(125deg, ${hexA(skin.accent2, 0.16)} 0%, transparent 46%, ${hexA(skin.accent, 0.14)} 100%)`
+                  : `linear-gradient(180deg, ${hexA(skin.accent, 0.1)} 0%, transparent 42%, ${hexA(skin.accent2, 0.12)} 100%)`,
             }}
           />
           <div
             style={{
               position: 'absolute', width: 780 * s, height: 780 * s, borderRadius: '50%',
-              top: (-260 + drift * 36) * s, insetInlineStart: -220 * s,
-              background: `radial-gradient(circle, ${hexA(skin.accent, 0.5)} 0%, transparent 68%)`,
+              top: (-260 + drift * 36) * s,
+              ...(flip > 0 ? {insetInlineStart: -220 * s} : {insetInlineEnd: -220 * s}),
+              background: `radial-gradient(circle, ${hexA(variant === 2 ? skin.accent2 : skin.accent, 0.5)} 0%, transparent 68%)`,
               filter: `blur(${70 * s}px)`,
             }}
           />
           <div
             style={{
               position: 'absolute', width: 680 * s, height: 680 * s, borderRadius: '50%',
-              bottom: (-240 + drift2 * 30) * s, insetInlineEnd: -200 * s,
-              background: `radial-gradient(circle, ${hexA(skin.accent2, 0.45)} 0%, transparent 68%)`,
+              bottom: (-240 + drift2 * 30) * s,
+              ...(flip > 0 ? {insetInlineEnd: -200 * s} : {insetInlineStart: -200 * s}),
+              background: `radial-gradient(circle, ${hexA(variant === 2 ? skin.accent : skin.accent2, 0.45)} 0%, transparent 68%)`,
               filter: `blur(${76 * s}px)`,
             }}
           />
-          <div
-            style={{
-              position: 'absolute', width: 420 * s, height: 420 * s, borderRadius: '50%',
-              top: (760 + drift2 * 44) * s, insetInlineEnd: -160 * s,
-              background: `radial-gradient(circle, ${hexA(skin.accent, 0.28)} 0%, transparent 68%)`,
-              filter: `blur(${60 * s}px)`,
-            }}
-          />
+          {variant !== 1 ? (
+            <div
+              style={{
+                position: 'absolute', width: 420 * s, height: 420 * s, borderRadius: '50%',
+                top: (760 + drift2 * 44) * s, insetInlineEnd: -160 * s,
+                background: `radial-gradient(circle, ${hexA(skin.accent, 0.28)} 0%, transparent 68%)`,
+                filter: `blur(${60 * s}px)`,
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                position: 'absolute', width: 900 * s, height: 900 * s, borderRadius: '50%',
+                top: 520 * s, left: '50%',
+                border: `${2 * s}px solid ${hexA(skin.accent, 0.22)}`,
+                transform: `translateX(-50%) scale(${1 + drift * 0.02})`,
+              }}
+            />
+          )}
         </>
       ) : null}
       {ctx.isKinetic ? (
         <>
+          {/* خطوط قطرية مسطحة — اتجاهها بيتبدل مع النسخة */}
+          <AbsoluteFill
+            style={{
+              background: `repeating-linear-gradient(${variant === 1 ? 115 : 65}deg, transparent 0 ${150 * s}px, ${hexA(skin.ink, 0.045)} ${150 * s}px ${152 * s}px)`,
+            }}
+          />
           <div
             style={{
               position: 'absolute', width: 620 * s, height: 620 * s, borderRadius: '50%',
-              top: -300 * s, insetInlineEnd: -240 * s,
+              top: -300 * s,
+              ...(flip > 0 ? {insetInlineEnd: -240 * s} : {insetInlineStart: -240 * s}),
               border: `${26 * s}px solid ${hexA(skin.accent, 0.32)}`,
               transform: `translateY(${drift * 18 * s}px)`,
             }}
@@ -448,28 +513,80 @@ const Backdrop: React.FC<{ctx: Ctx; index: number}> = ({ctx, index}) => {
           <div
             style={{
               position: 'absolute', width: 300 * s, height: 44 * s,
-              bottom: 300 * s, insetInlineStart: -70 * s,
+              bottom: 300 * s,
+              ...(flip > 0 ? {insetInlineStart: -70 * s} : {insetInlineEnd: -70 * s}),
               background: skin.accent, opacity: 0.85,
-              transform: `rotate(-24deg) translateX(${drift2 * 22 * s}px)`,
+              transform: `rotate(${flip * -24}deg) translateX(${drift2 * 22 * s}px)`,
             }}
           />
           <div
             style={{
               position: 'absolute', width: 92 * s, height: 92 * s,
-              top: 330 * s, insetInlineStart: 64 * s,
+              top: 330 * s,
+              ...(flip > 0 ? {insetInlineStart: 64 * s} : {insetInlineEnd: 64 * s}),
               background: hexA(skin.accent2, 0.9),
               transform: `rotate(${18 + drift * 7}deg)`,
             }}
           />
+          {variant === 2 ? (
+            <div
+              style={{
+                position: 'absolute', width: 1080 * s, height: 120 * s,
+                bottom: 120 * s, left: 0, background: hexA(skin.accent, 0.16),
+                transform: `rotate(-4deg) translateY(${drift * 10 * s}px)`,
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                position: 'absolute', width: 34 * s, height: 34 * s, borderRadius: '50%',
+                bottom: 520 * s, insetInlineEnd: 92 * s, background: skin.ink, opacity: 0.8,
+              }}
+            />
+          )}
+        </>
+      ) : null}
+      {ctx.isBento ? (
+        <>
+          {/* شبكة بينتو: خلايا UI بأحجام مختلفة حوالين المحتوى */}
+          <AbsoluteFill
+            style={{
+              background: `linear-gradient(${skin.border} 1px, transparent 1px), linear-gradient(90deg, ${skin.border} 1px, transparent 1px)`,
+              backgroundSize: `${92 * s}px ${92 * s}px`,
+              opacity: 0.5,
+            }}
+          />
+          {[
+            {w: 300, h: 190, top: 64, side: flip > 0 ? 'start' : 'end', off: 56, color: skin.accent, o: 0.16},
+            {w: 190, h: 300, top: 300, side: flip > 0 ? 'end' : 'start', off: 40, color: skin.accent2, o: 0.1},
+            {w: 360, h: 150, top: 1560, side: flip > 0 ? 'end' : 'start', off: 64, color: skin.accent, o: 0.12},
+            {w: 150, h: 150, top: 1330, side: flip > 0 ? 'start' : 'end', off: 88, color: skin.accent2, o: 0.14},
+          ].map((cell, i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                width: cell.w * s, height: cell.h * s,
+                top: (cell.top + (i % 2 ? drift2 : drift) * 12) * s,
+                ...(cell.side === 'start' ? {insetInlineStart: cell.off * s} : {insetInlineEnd: cell.off * s}),
+                background: hexA(cell.color, cell.o),
+                border: `${1.5 * s}px solid ${hexA(cell.color, 0.22)}`,
+                borderRadius: 30 * s,
+              }}
+            />
+          ))}
           <div
             style={{
-              position: 'absolute', width: 34 * s, height: 34 * s, borderRadius: '50%',
-              bottom: 520 * s, insetInlineEnd: 92 * s, background: skin.ink, opacity: 0.8,
+              position: 'absolute', width: 64 * s, height: 64 * s, borderRadius: '50%',
+              top: (variant === 2 ? 1180 : 210) * s,
+              ...(flip > 0 ? {insetInlineEnd: 120 * s} : {insetInlineStart: 120 * s}),
+              background: skin.accent, opacity: 0.9,
+              transform: `translateY(${drift * 14 * s}px)`,
             }}
           />
         </>
       ) : null}
-      {!ctx.isGlass && !ctx.isKinetic ? (
+      {!ctx.isGlass && !ctx.isKinetic && !ctx.isBento ? (
         <>
           <AbsoluteFill
             style={{
@@ -490,17 +607,68 @@ const Backdrop: React.FC<{ctx: Ctx; index: number}> = ({ctx, index}) => {
               filter: `blur(${64 * s}px)`,
             }}
           />
-          <div
-            style={{
-              position: 'absolute', width: 560 * s, height: 560 * s, borderRadius: '50%',
-              bottom: (-260 + drift2 * 22) * s, insetInlineStart: -220 * s,
-              background: `radial-gradient(circle, ${hexA(skin.accent2, 0.16)} 0%, transparent 68%)`,
-              filter: `blur(${70 * s}px)`,
-            }}
-          />
         </>
       ) : null}
     </AbsoluteFill>
+  );
+};
+
+/**
+ * صورة البيت أو بديل مصمم: لو مفيش صورة مرفوعة بنرسم تركيبة أشكال
+ * بلون الستايل (تدرّج + دواير/خلايا + حرف العنوان) — عمره ما بيطلع
+ * إطار صورة مكسور أو فراغ.
+ */
+const ImageArt: React.FC<{
+  ctx: Ctx;
+  style?: React.CSSProperties;
+  contain?: boolean;
+  filter?: string;
+  label?: string;
+}> = ({ctx, style, contain, filter, label}) => {
+  const {skin, s, image, beat} = ctx;
+  if (image) {
+    return (
+      <div style={{position: 'relative', overflow: 'hidden', ...style}}>
+        <Img
+          src={image}
+          style={{
+            width: '100%', height: '100%', display: 'block',
+            objectFit: contain ? 'contain' : 'cover',
+            background: contain ? '#FFFFFF' : undefined,
+            filter,
+          }}
+        />
+      </div>
+    );
+  }
+  const initial = [...(label || beat.headline || 'م')][0] ?? 'م';
+  return (
+    <div
+      style={{
+        position: 'relative', overflow: 'hidden',
+        background: ctx.isBento
+          ? `linear-gradient(150deg, ${hexA(skin.accent, 0.28)}, ${hexA(skin.accent2, 0.18)})`
+          : ctx.isKinetic
+            ? skin.accent
+            : `linear-gradient(155deg, ${hexA(skin.accent, 0.55)}, ${hexA(skin.accent2, 0.5)})`,
+        ...style,
+      }}
+    >
+      <div style={{position: 'absolute', width: '62%', height: '62%', borderRadius: '50%', top: '-22%', insetInlineEnd: '-14%', background: hexA('#FFFFFF', 0.22)}} />
+      <div style={{position: 'absolute', width: '44%', height: '44%', borderRadius: ctx.isKinetic ? 0 : '50%', bottom: '-16%', insetInlineStart: '-8%', background: hexA(skin.bg, 0.28), transform: ctx.isKinetic ? 'rotate(18deg)' : undefined}} />
+      <div style={{position: 'absolute', width: '30%', height: 10 * s, borderRadius: 99 * s, bottom: '16%', insetInlineStart: '10%', background: hexA('#FFFFFF', 0.55)}} />
+      <div style={{position: 'absolute', width: '20%', height: 10 * s, borderRadius: 99 * s, bottom: '10%', insetInlineStart: '10%', background: hexA('#FFFFFF', 0.38)}} />
+      <div
+        style={{
+          position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 190 * s, fontWeight: 700, lineHeight: 1,
+          color: ctx.isKinetic ? skin.onAccent : hexA('#FFFFFF', 0.92),
+          textShadow: ctx.isGlass ? `0 0 ${40 * s}px rgba(0,0,0,0.25)` : undefined,
+        }}
+      >
+        {initial}
+      </div>
+    </div>
   );
 };
 
@@ -508,7 +676,8 @@ const Backdrop: React.FC<{ctx: Ctx; index: number}> = ({ctx, index}) => {
 const HeroWord: React.FC<{ctx: Ctx}> = ({ctx}) => {
   const {beat, skin, frame, fps, s} = ctx;
   const list = words(beat.headline);
-  const size = fitHeadline(beat.headline, 164, 56);
+  const startAligned = ctx.variant === 1 || ctx.layout === 'start';
+  const size = fitHeadline(beat.headline, ctx.image ? 118 : ctx.isKinetic ? 186 : 164, 56);
   const stagger = beat.motion === 'stagger' ? 8 : beat.motion === 'pop' ? 4 : 6;
   const subDelay = 8 + list.length * stagger + 6;
   const sub = easeP(frame, subDelay, subDelay + 16);
@@ -517,18 +686,55 @@ const HeroWord: React.FC<{ctx: Ctx}> = ({ctx}) => {
     <div
       style={{
         position: 'relative', width: '100%', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', gap: 44 * s, textAlign: 'center',
+        alignItems: startAligned ? 'flex-start' : 'center', gap: 44 * s,
+        textAlign: startAligned ? 'right' : 'center',
+        ...(ctx.isBento
+          ? {...panelStyle(ctx), padding: `${64 * s}px ${56 * s}px`, boxSizing: 'border-box' as const}
+          : null),
       }}
     >
-      <div
-        style={{
-          position: 'absolute', width: 760 * s, height: 760 * s, borderRadius: '50%',
-          top: '46%', left: '50%',
-          border: `${2.5 * s}px solid ${hexA(skin.accent, ctx.isKinetic ? 0.4 : 0.3)}`,
-          transform: `translate(-50%, -50%) scale(${0.72 + 0.28 * ring})`,
-          opacity: ring * 0.9, pointerEvents: 'none',
-        }}
-      />
+      {ctx.variant === 0 && !ctx.isBento ? (
+        <div
+          style={{
+            position: 'absolute', width: 760 * s, height: 760 * s, borderRadius: '50%',
+            top: '46%', left: '50%',
+            border: `${2.5 * s}px solid ${hexA(skin.accent, ctx.isKinetic ? 0.4 : 0.3)}`,
+            transform: `translate(-50%, -50%) scale(${0.72 + 0.28 * ring})`,
+            opacity: ring * 0.9, pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+      {ctx.variant === 2 && !ctx.isBento ? (
+        <div
+          style={{
+            position: 'absolute', inset: `${-36 * s}px ${-28 * s}px`, pointerEvents: 'none',
+            border: `${3 * s}px solid ${hexA(skin.accent, 0.45)}`,
+            borderRadius: ctx.isKinetic ? 10 * s : 36 * s,
+            opacity: ring,
+            transform: `scale(${0.96 + 0.04 * ring})`,
+          }}
+        />
+      ) : null}
+      {ctx.image ? (
+        <ImageArt
+          ctx={ctx}
+          style={{
+            width: '100%', height: 540 * s,
+            borderRadius: ctx.isKinetic ? 10 * s : 36 * s,
+            border: `${2 * s}px solid ${skin.border}`,
+            opacity: ring,
+            transform: `translateY(${(1 - ring) * 40 * s}px) scale(${0.96 + 0.04 * ring})`,
+            boxShadow: `0 ${26 * s}px ${60 * s}px rgba(0,0,0,0.3)`,
+          }}
+        />
+      ) : null}
+      {ctx.isBento ? (
+        <div style={{display: 'flex', gap: 18 * s, alignSelf: 'stretch'}}>
+          <div style={{flex: 2, height: 26 * s, borderRadius: 99 * s, background: skin.accent, transform: `scaleX(${ring})`, transformOrigin: 'right'}} />
+          <div style={{flex: 1, height: 26 * s, borderRadius: 99 * s, background: hexA(skin.accent2, 0.35)}} />
+          <div style={{width: 26 * s, height: 26 * s, borderRadius: '50%', background: skin.accent2}} />
+        </div>
+      ) : null}
       <div
         style={{
           fontSize: size * s, fontWeight: 700, lineHeight: 1.3, color: skin.ink,
@@ -610,13 +816,35 @@ const StatCounter: React.FC<{ctx: Ctx}> = ({ctx}) => {
   const circumference = 2 * Math.PI * radius;
   const angle = -Math.PI / 2 + countP * Math.PI * 2;
   const extraItems = beat.bigValue ? (beat.items ?? []) : (beat.items ?? []).slice(1);
+  const noRing = ctx.variant !== 0 || ctx.isBento;
   return (
     <div
       style={{
         width: '100%', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', gap: 40 * s, textAlign: 'center',
+        alignItems: ctx.variant === 1 ? 'flex-start' : 'center', gap: 40 * s,
+        textAlign: ctx.variant === 1 ? 'right' : 'center',
+        ...(ctx.isBento
+          ? {...panelStyle(ctx), padding: `${64 * s}px ${56 * s}px`, boxSizing: 'border-box' as const}
+          : null),
       }}
     >
+      {noRing ? (
+        <div style={{display: 'flex', flexDirection: 'column', gap: 30 * s, width: '100%', alignItems: ctx.variant === 1 ? 'flex-start' : 'center'}}>
+          <Ltr
+            style={{
+              fontSize: fitLine(shown || raw, ctx.isKinetic ? 300 : 260, 860, 70) * s,
+              fontWeight: 700, lineHeight: 1.05, color: skin.accent,
+              transform: `scale(${0.82 + 0.18 * pop})`, opacity: clamp01(pop),
+              textShadow: ctx.isGlass ? `0 0 ${48 * s}px ${hexA(skin.accent, 0.5)}` : undefined,
+            }}
+          >
+            {shown}
+          </Ltr>
+          <div style={{width: '100%', height: 22 * s, borderRadius: 99 * s, background: hexA(skin.ink, 0.14), overflow: 'hidden'}}>
+            <div style={{width: `${countP * 100}%`, height: '100%', borderRadius: 99 * s, background: `linear-gradient(90deg, ${skin.accent2}, ${skin.accent})`}} />
+          </div>
+        </div>
+      ) : (
       <div style={{position: 'relative', width: 600 * s, height: 600 * s}}>
         <svg width={600 * s} height={600 * s} viewBox="0 0 200 200" style={{display: 'block'}}>
           <circle cx="100" cy="100" r={radius} fill="none" stroke={skin.border} strokeWidth="5" />
@@ -652,6 +880,7 @@ const StatCounter: React.FC<{ctx: Ctx}> = ({ctx}) => {
           </Ltr>
         </div>
       </div>
+      )}
       <div
         style={{
           opacity: label, transform: `translateY(${(1 - label) * 34 * s}px)`,
@@ -661,7 +890,7 @@ const StatCounter: React.FC<{ctx: Ctx}> = ({ctx}) => {
       >
         <Highlighted
           ctx={ctx} text={beat.headline}
-          size={fitHeadline(beat.headline, 72)} align="center"
+          size={fitHeadline(beat.headline, 72)} align={ctx.variant === 1 ? 'right' : 'center'}
         />
         {beat.subline ? (
           <div
@@ -684,10 +913,17 @@ const Checklist: React.FC<{ctx: Ctx}> = ({ctx}) => {
   const {beat, skin, frame, fps, dur, s} = ctx;
   const items = (beat.items ?? []).slice(0, 5);
   const compact = items.length >= 4;
+  const asGrid = ctx.isBento || ctx.layout === 'grid';
   return (
     <div style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 52 * s}}>
       <Header ctx={ctx} />
-      <div style={{display: 'flex', flexDirection: 'column', gap: (compact ? 20 : 26) * s}}>
+      <div
+        style={
+          asGrid
+            ? {display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22 * s}
+            : {display: 'flex', flexDirection: 'column', gap: (compact ? 20 : 26) * s}
+        }
+      >
         {items.map((item, i) => {
           const start = itemStart(beat, i, dur);
           const p = springP(frame, fps, start, SNAPPY);
@@ -699,26 +935,40 @@ const Checklist: React.FC<{ctx: Ctx}> = ({ctx}) => {
             <div
               key={i}
               style={{
-                ...panelStyle(ctx, rowHot),
-                display: 'flex', alignItems: 'center', gap: 26 * s,
+                ...(ctx.isKinetic
+                  ? {
+                      background: 'transparent',
+                      borderBottom: `${4 * s}px solid ${hexA(skin.ink, 0.25)}`,
+                      borderRadius: 0,
+                    }
+                  : panelStyle(ctx, asGrid ? i === 0 : rowHot)),
+                ...(asGrid && items.length % 2 === 1 && i === items.length - 1
+                  ? {gridColumn: '1 / -1'}
+                  : null),
+                display: 'flex',
+                flexDirection: asGrid ? 'column' : 'row',
+                alignItems: asGrid ? 'flex-start' : 'center', gap: 26 * s,
+                minHeight: asGrid ? 230 * s : undefined,
                 padding: `${(compact ? 26 : 32) * s}px ${34 * s}px`,
                 opacity: clamp01(p),
-                transform: `translateX(${(1 - clamp01(p)) * 90 * s}px)`,
+                transform: asGrid
+                  ? `translateY(${(1 - clamp01(p)) * 70 * s}px) scale(${0.92 + 0.08 * clamp01(p)})`
+                  : `translateX(${(1 - clamp01(p)) * (ctx.variant === 1 ? -90 : 90) * s}px)`,
               }}
             >
               <svg
                 width={68 * s} height={68 * s} viewBox="0 0 64 64"
                 style={{flexShrink: 0, display: 'block'}}
               >
-                <circle cx="32" cy="32" r="26" fill={hexA(skin.accent, 0.14 * draw)} />
+                <circle cx="32" cy="32" r="26" fill={hexA(asGrid && i === 0 && ctx.isBento ? skin.onAccent : skin.accent, 0.14 * draw)} />
                 <circle
-                  cx="32" cy="32" r="26" fill="none" stroke={skin.accent} strokeWidth="5"
+                  cx="32" cy="32" r="26" fill="none" stroke={asGrid && i === 0 && ctx.isBento ? skin.onAccent : skin.accent} strokeWidth="5"
                   strokeLinecap="round" strokeDasharray={circleLen}
                   strokeDashoffset={circleLen * (1 - draw)}
                   transform="rotate(-90 32 32)"
                 />
                 <path
-                  d="M20 33 L29 42 L45 23" fill="none" stroke={skin.accent} strokeWidth="6.5"
+                  d="M20 33 L29 42 L45 23" fill="none" stroke={asGrid && i === 0 && ctx.isBento ? skin.onAccent : skin.accent} strokeWidth="6.5"
                   strokeLinecap="round" strokeLinejoin="round"
                   strokeDasharray="38" strokeDashoffset={38 * (1 - checkDraw)}
                 />
@@ -726,9 +976,9 @@ const Checklist: React.FC<{ctx: Ctx}> = ({ctx}) => {
               <div style={{flex: 1, minWidth: 0, textAlign: 'right'}}>
                 <div
                   style={{
-                    fontSize: fitLine(item.label, compact ? 42 : 46, 560, 30) * s,
+                    fontSize: fitLine(item.label, compact ? 42 : 46, asGrid ? 380 : 560, 30) * s,
                     fontWeight: 700, lineHeight: 1.35,
-                    color: skin.ink,
+                    color: asGrid && i === 0 && ctx.isBento ? skin.onAccent : skin.ink,
                   }}
                 >
                   {item.label}
@@ -1057,10 +1307,19 @@ const CardStack: React.FC<{ctx: Ctx}> = ({ctx}) => {
               >
                 <Ltr>{i + 1}</Ltr>
               </div>
+              {isFront && ctx.image ? (
+                <ImageArt
+                  ctx={ctx}
+                  style={{
+                    width: 170 * s, height: '100%', flexShrink: 0,
+                    borderRadius: ctx.isKinetic ? 8 * s : 22 * s,
+                  }}
+                />
+              ) : null}
               <div style={{flex: 1, minWidth: 0, textAlign: 'right'}}>
                 <div
                   style={{
-                    fontSize: fitLine(item.label, 47, 520, 30) * s, fontWeight: 700,
+                    fontSize: fitLine(item.label, 47, isFront && ctx.image ? 380 : 520, 30) * s, fontWeight: 700,
                     lineHeight: 1.32, color: inkOnCard,
                   }}
                 >
@@ -1311,13 +1570,32 @@ const Cta: React.FC<{ctx: Ctx}> = ({ctx}) => {
   const linkIn = easeP(frame, press + 8, press + 24);
   const buttonLabel = beat.items?.[0]?.label || 'ابدأ دلوقتي';
   const buttonNote = beat.items?.[0]?.note;
+  const startAligned = ctx.layout === 'start' || ctx.variant === 2;
   return (
     <div
       style={{
         width: '100%', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', gap: 48 * s, textAlign: 'center',
+        alignItems: startAligned ? 'flex-start' : 'center', gap: 48 * s,
+        textAlign: startAligned ? 'right' : 'center',
+        ...(ctx.isBento
+          ? {...panelStyle(ctx), padding: `${64 * s}px ${56 * s}px`, boxSizing: 'border-box' as const}
+          : null),
       }}
     >
+      {ctx.image ? (
+        <ImageArt
+          ctx={ctx}
+          contain
+          style={{
+            width: 300 * s, height: 300 * s,
+            borderRadius: ctx.isKinetic ? 12 * s : 44 * s,
+            border: `${2 * s}px solid ${skin.border}`,
+            opacity: clamp01(headlineIn),
+            transform: `scale(${0.8 + 0.2 * headlineIn})`,
+            boxShadow: `0 ${24 * s}px ${56 * s}px rgba(0,0,0,0.32)`,
+          }}
+        />
+      ) : null}
       <div
         style={{
           width: (ctx.isKinetic ? 120 : 72) * s * clamp01(headlineIn),
@@ -1334,7 +1612,8 @@ const Cta: React.FC<{ctx: Ctx}> = ({ctx}) => {
       >
         <Highlighted
           ctx={ctx} text={beat.headline}
-          size={fitHeadline(beat.headline, 112, 50)} align="center"
+          size={fitHeadline(beat.headline, ctx.image ? 92 : 112, 50)}
+          align={startAligned ? 'right' : 'center'}
         />
       </div>
       <div style={{position: 'relative', marginTop: 10 * s}}>
@@ -1410,6 +1689,496 @@ const Cta: React.FC<{ctx: Ctx}> = ({ctx}) => {
   );
 };
 
+/** ١٠) صورة: كاملة الشاشة، أو مؤطرة، أو نصف علوي — والتعليق تحتها. */
+const Photo: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const zoom = 1.08 - 0.08 * easeP(frame, 0, ctx.dur);
+  const caption = springP(frame, fps, 12, SNAPPY);
+  if (ctx.layout === 'full') {
+    return (
+      <div style={{position: 'relative', width: '100%', height: '100%', overflow: 'hidden'}}>
+        <div style={{position: 'absolute', inset: 0, transform: `scale(${zoom})`}}>
+          <ImageArt ctx={ctx} style={{width: '100%', height: '100%'}} />
+        </div>
+        <div
+          style={{
+            position: 'absolute', inset: 0,
+            background: 'linear-gradient(180deg, rgba(0,0,0,0.18) 0%, transparent 34%, transparent 52%, rgba(0,0,0,0.72) 100%)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute', left: 0, right: 0, bottom: 190 * s,
+            padding: `0 ${84 * s}px`, direction: 'rtl',
+            opacity: clamp01(caption),
+            transform: `translateY(${(1 - clamp01(caption)) * 46 * s}px)`,
+          }}
+        >
+          <div style={{width: 84 * s, height: 10 * s, borderRadius: 99 * s, background: skin.accent, marginBottom: 28 * s}} />
+          <div style={{fontSize: fitHeadline(beat.headline, 96, 48) * s, fontWeight: 700, lineHeight: 1.3, color: '#FFFFFF', textShadow: `0 ${4 * s}px ${30 * s}px rgba(0,0,0,0.45)`}}>
+            {beat.headline}
+          </div>
+          {beat.subline ? (
+            <div style={{fontSize: fitLine(beat.subline, 40, 860, 28) * s, fontWeight: 500, lineHeight: 1.55, color: 'rgba(255,255,255,0.86)', marginTop: 18 * s}}>
+              {beat.subline}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  const framed = ctx.layout === 'frame';
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', gap: 48 * s, alignItems: 'center'}}>
+      <div
+        style={{
+          ...(framed ? {...panelStyle(ctx), padding: 26 * s} : null),
+          width: '100%', boxSizing: 'border-box',
+          transform: `rotate(${framed ? (ctx.variant === 1 ? 2.2 : -2.2) : 0}deg) translateY(${(1 - clamp01(caption)) * 60 * s}px)`,
+          opacity: clamp01(caption),
+        }}
+      >
+        <div style={{overflow: 'hidden', borderRadius: ctx.isKinetic ? 8 * s : 30 * s, height: (framed ? 880 : 760) * s}}>
+          <div style={{width: '100%', height: '100%', transform: `scale(${zoom})`}}>
+            <ImageArt ctx={ctx} style={{width: '100%', height: '100%'}} />
+          </div>
+        </div>
+      </div>
+      <div style={{textAlign: 'center', width: '100%'}}>
+        <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, 80)} align="center" />
+        {beat.subline ? (
+          <div style={{fontSize: fitLine(beat.subline, 38, 840, 28) * s, fontWeight: 500, lineHeight: 1.55, color: skin.muted, marginTop: 16 * s}}>
+            {beat.subline}
+          </div>
+        ) : null}
+      </div>
+      <Chips ctx={ctx} items={beat.items ?? []} delay={24} />
+    </div>
+  );
+};
+
+/** ١١) عرض: نجمة انفجار دوّارة فيها الخصم، وسعر قديم مشطوب. */
+const Offer: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const pop = springP(frame, fps, 8, POP);
+  const value = beat.bigValue || beat.items?.[0]?.value || 'خصم';
+  const oldPrice = beat.items?.find((item) => item.note)?.note;
+  const points = Array.from({length: 24}, (_, i) => {
+    const angle = (i / 24) * Math.PI * 2;
+    const radius = i % 2 === 0 ? 49 : 40;
+    return `${50 + radius * Math.cos(angle)},${50 + radius * Math.sin(angle)}`;
+  }).join(' ');
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: ctx.layout === 'start' ? 'flex-start' : 'center', gap: 44 * s, textAlign: ctx.layout === 'start' ? 'right' : 'center'}}>
+      <Header ctx={ctx} align={ctx.layout === 'start' ? 'right' : 'center'} base={84} />
+      <div style={{position: 'relative', width: 640 * s, height: 640 * s, alignSelf: 'center'}}>
+        <svg
+          viewBox="0 0 100 100" width={640 * s} height={640 * s}
+          style={{display: 'block', transform: `rotate(${frame * 0.35}deg) scale(${0.6 + 0.4 * pop})`, opacity: clamp01(pop), filter: ctx.isGlass ? `drop-shadow(0 0 ${36 * s}px ${hexA(skin.accent2, 0.55)})` : undefined}}
+        >
+          <polygon points={points} fill={skin.accent2} stroke={ctx.isKinetic ? skin.ink : 'none'} strokeWidth={ctx.isKinetic ? 1.2 : 0} />
+        </svg>
+        <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 * s, transform: `scale(${0.7 + 0.3 * pop})`, opacity: clamp01(pop)}}>
+          <Ltr style={{fontSize: fitLine(value, 170, 440, 56) * s, fontWeight: 700, lineHeight: 1.05, color: ctx.isGlass ? '#2A1420' : skin.onAccent}}>
+            {value}
+          </Ltr>
+          {beat.items?.[0]?.label ? (
+            <div style={{fontSize: 40 * s, fontWeight: 700, color: ctx.isGlass ? 'rgba(42,20,32,0.78)' : hexA(skin.onAccent, 0.85)}}>
+              {beat.items[0].label}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {oldPrice ? (
+        <div style={{alignSelf: 'center', opacity: easeP(frame, 30, 46), fontSize: 42 * s, fontWeight: 600, color: skin.muted}}>
+          بدل <span style={{textDecoration: 'line-through', textDecorationThickness: `${4 * s}px`, color: skin.accent2}}>{oldPrice}</span>
+        </div>
+      ) : null}
+      <Chips ctx={ctx} items={(beat.items ?? []).slice(1)} delay={34} />
+    </div>
+  );
+};
+
+/** ١٢) تقييم بالنجوم: رأي عميل ونجوم بتتملى واحدة واحدة. */
+const Stars: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const rating = Math.min(5, Math.max(0, parseNumber(beat.bigValue || beat.items?.[0]?.value || '')?.value ?? 5));
+  const starPath = 'M32 4 L40 24 L61 25 L45 38 L50 59 L32 47 L14 59 L19 38 L3 25 L24 24 Z';
+  const attribution = easeP(frame, 34, 50);
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 44 * s, textAlign: 'center'}}>
+      <div style={{display: 'flex', gap: 16 * s, direction: 'ltr'}}>
+        {Array.from({length: 5}, (_, i) => {
+          const p = springP(frame, fps, 8 + i * 7, POP);
+          const filled = rating >= i + 0.75 ? 1 : rating >= i + 0.25 ? 0.5 : 0;
+          return (
+            <svg key={i} viewBox="0 0 64 64" width={104 * s} height={104 * s} style={{display: 'block', transform: `scale(${0.4 + 0.6 * p}) rotate(${(1 - clamp01(p)) * -30}deg)`, opacity: clamp01(p)}}>
+              <path d={starPath} fill={hexA(skin.ink, 0.16)} />
+              {filled > 0 ? (
+                <path
+                  d={starPath}
+                  fill={ctx.isGlass ? '#FFC94D' : skin.accent}
+                  opacity={filled}
+                  style={ctx.isGlass ? {filter: `drop-shadow(0 0 ${12 * s}px rgba(255,201,77,0.7))`} : undefined}
+                />
+              ) : null}
+            </svg>
+          );
+        })}
+      </div>
+      {beat.bigValue ? (
+        <Ltr style={{fontSize: 64 * s, fontWeight: 700, color: skin.ink, opacity: attribution}}>
+          {beat.bigValue}
+        </Ltr>
+      ) : null}
+      <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, 82, 44)} align="center" />
+      {beat.subline ? (
+        <div style={{display: 'flex', alignItems: 'center', gap: 22 * s, opacity: attribution, transform: `translateY(${(1 - attribution) * 24 * s}px)`}}>
+          {ctx.image ? (
+            <ImageArt ctx={ctx} style={{width: 92 * s, height: 92 * s, borderRadius: '50%', border: `${3 * s}px solid ${skin.accent}`}} />
+          ) : (
+            <div style={{width: 92 * s, height: 92 * s, borderRadius: '50%', background: skin.accent, color: skin.onAccent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 * s, fontWeight: 700}}>
+              {[...beat.subline][0] ?? 'ط'}
+            </div>
+          )}
+          <div style={{fontSize: fitLine(beat.subline, 40, 620, 28) * s, fontWeight: 600, color: skin.muted, textAlign: 'right'}}>
+            {beat.subline}
+          </div>
+        </div>
+      ) : null}
+      <Chips ctx={ctx} items={beat.items ?? []} delay={40} />
+    </div>
+  );
+};
+
+/** ١٣) موبايل: نموذج تطبيق بصورة مرفوعة أو واجهة مرسومة من العناصر. */
+const Phone: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const enter = springP(frame, fps, 6, SNAPPY);
+  const tilt = ctx.variant === 1 ? -5 : ctx.variant === 2 ? 5 : -2.5;
+  const rows = (beat.items ?? []).slice(0, 3);
+  const phone = (
+    <div
+      style={{
+        width: 500 * s, height: 1010 * s, flexShrink: 0,
+        borderRadius: 64 * s,
+        border: `${10 * s}px solid ${ctx.isBento ? skin.accent2 : hexA(skin.ink, 0.85)}`,
+        background: ctx.isBento ? '#FFFFFF' : skin.bg,
+        overflow: 'hidden', position: 'relative',
+        boxShadow: ctx.isGlass
+          ? `0 0 ${50 * s}px ${hexA(skin.accent, 0.4)}, 0 ${36 * s}px ${80 * s}px rgba(0,0,0,0.45)`
+          : ctx.isKinetic
+            ? `${16 * s}px ${16 * s}px 0 ${hexA(skin.accent, 0.8)}`
+            : `0 ${30 * s}px ${70 * s}px rgba(0,0,0,0.22)`,
+        transform: `translateY(${(1 - clamp01(enter)) * 130 * s}px) rotate(${tilt * clamp01(enter)}deg)`,
+        opacity: clamp01(enter),
+      }}
+    >
+      <div style={{position: 'absolute', top: 18 * s, left: '50%', transform: 'translateX(-50%)', width: 150 * s, height: 30 * s, borderRadius: 99 * s, background: hexA(skin.ink, 0.85), zIndex: 3}} />
+      {ctx.image ? (
+        <ImageArt ctx={ctx} style={{width: '100%', height: '100%'}} />
+      ) : (
+        <div style={{padding: `${76 * s}px ${34 * s}px ${34 * s}px`, display: 'flex', flexDirection: 'column', gap: 26 * s, direction: 'rtl', height: '100%', boxSizing: 'border-box'}}>
+          <div style={{display: 'flex', alignItems: 'center', gap: 18 * s}}>
+            <div style={{width: 64 * s, height: 64 * s, borderRadius: 18 * s, background: skin.accent, color: skin.onAccent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34 * s, fontWeight: 700}}>
+              {[...(beat.headline || 'ت')][0]}
+            </div>
+            <div style={{flex: 1}}>
+              <div style={{height: 22 * s, width: '72%', borderRadius: 99 * s, background: hexA(skin.ink, 0.75)}} />
+              <div style={{height: 16 * s, width: '48%', borderRadius: 99 * s, background: hexA(skin.ink, 0.3), marginTop: 12 * s}} />
+            </div>
+          </div>
+          <div style={{height: 72 * s, borderRadius: 99 * s, border: `${2 * s}px solid ${skin.border}`, background: hexA(skin.ink, 0.06), display: 'flex', alignItems: 'center', padding: `0 ${30 * s}px`, fontSize: 30 * s, fontWeight: 600, color: skin.muted}}>
+            دوّر هنا…
+          </div>
+          {rows.map((item, i) => {
+            const p = springP(frame, fps, itemStart(beat, i, ctx.dur) + 8, SNAPPY);
+            return (
+              <div
+                key={i}
+                style={{
+                  ...panelStyle(ctx, i === 0),
+                  borderRadius: 28 * s, padding: `${26 * s}px ${28 * s}px`,
+                  opacity: clamp01(p),
+                  transform: `translateY(${(1 - clamp01(p)) * 44 * s}px)`,
+                  textAlign: 'right',
+                }}
+              >
+                <div style={{fontSize: fitLine(item.label, 38, 380, 26) * s, fontWeight: 700, lineHeight: 1.35, color: i === 0 && ctx.isBento ? skin.onAccent : skin.ink}}>
+                  {item.label}
+                </div>
+                {item.value || item.note ? (
+                  <div style={{fontSize: 30 * s, fontWeight: 600, marginTop: 8 * s, color: i === 0 && ctx.isBento ? hexA(skin.onAccent, 0.85) : skin.accent}}>
+                    {item.value ? <Ltr>{item.value}</Ltr> : item.note}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+          <div style={{marginTop: 'auto', display: 'flex', justifyContent: 'space-around', paddingTop: 18 * s, borderTop: `${2 * s}px solid ${skin.border}`}}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} style={{width: (i === 0 ? 54 : 26) * s, height: 26 * s, borderRadius: 99 * s, background: i === 0 ? skin.accent : hexA(skin.ink, 0.25)}} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  if (ctx.layout === 'split' || ctx.layout === 'end') {
+    return (
+      <div style={{width: '100%', display: 'flex', alignItems: 'center', gap: 44 * s, flexDirection: ctx.layout === 'end' ? 'row-reverse' : 'row'}}>
+        <div style={{flex: 1, minWidth: 0}}>
+          <Header ctx={ctx} base={76} />
+        </div>
+        {phone}
+      </div>
+    );
+  }
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 44 * s}}>
+      <Header ctx={ctx} align="center" base={80} />
+      {phone}
+    </div>
+  );
+};
+
+/** ١٤) شعار: كشف اللوجو المرفوع زي ما هو، بحلقة ولمعة. */
+const Logo: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const reveal = springP(frame, fps, 8, POP);
+  const ring = easeP(frame, 4, 36);
+  const shine = easeP(frame, 26, 58);
+  const textIn = easeP(frame, 30, 48);
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 48 * s, textAlign: 'center'}}>
+      <div style={{position: 'relative', width: 620 * s, height: 620 * s}}>
+        <div
+          style={{
+            position: 'absolute', inset: -34 * s, borderRadius: '50%',
+            border: `${3 * s}px solid ${hexA(skin.accent, 0.5)}`,
+            opacity: ring, transform: `scale(${0.86 + 0.14 * ring})`,
+            boxShadow: ctx.isGlass ? `0 0 ${44 * s}px ${hexA(skin.accent, 0.35)}` : undefined,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute', inset: 0, overflow: 'hidden',
+            borderRadius: ctx.isKinetic ? 16 * s : 64 * s,
+            border: `${2 * s}px solid ${skin.border}`,
+            transform: `scale(${0.72 + 0.28 * reveal}) rotate(${(1 - clamp01(reveal)) * -6}deg)`,
+            opacity: clamp01(reveal),
+            boxShadow: `0 ${34 * s}px ${84 * s}px rgba(0,0,0,0.38)`,
+          }}
+        >
+          <ImageArt ctx={ctx} contain style={{width: '100%', height: '100%'}} />
+          <div
+            style={{
+              position: 'absolute', top: 0, bottom: 0, width: '42%',
+              left: `${-50 + shine * 160}%`,
+              background: 'linear-gradient(100deg, transparent, rgba(255,255,255,0.5), transparent)',
+              transform: 'skewX(-18deg)', pointerEvents: 'none',
+            }}
+          />
+        </div>
+      </div>
+      <div style={{opacity: textIn, transform: `translateY(${(1 - textIn) * 36 * s}px)`, width: '100%'}}>
+        <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, 96, 48)} align="center" />
+        {beat.subline ? (
+          <div style={{fontSize: fitLine(beat.subline, 40, 840, 28) * s, fontWeight: 500, lineHeight: 1.55, color: skin.muted, marginTop: 18 * s}}>
+            {beat.subline}
+          </div>
+        ) : null}
+      </div>
+      <Chips ctx={ctx} items={beat.items ?? []} delay={44} />
+    </div>
+  );
+};
+
+/** ١٥) عدّ تنازلي: خانات ساعة/دقيقة/ثانية بتقلّ فعليًا مع الوقت. */
+const Countdown: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const hours = Math.min(999, Math.max(1, Math.round(parseNumber(beat.bigValue || '')?.value ?? 24)));
+  const remaining = Math.max(0, hours * 3600 - frame / fps);
+  const parts = [
+    {value: Math.floor(remaining / 3600), label: 'ساعة'},
+    {value: Math.floor((remaining % 3600) / 60), label: 'دقيقة'},
+    {value: Math.floor(remaining % 60), label: 'ثانية'},
+  ];
+  const pulse = 1 + 0.03 * Math.sin(frame / 6);
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 52 * s, textAlign: 'center'}}>
+      <Header ctx={ctx} align="center" base={88} />
+      <div style={{display: 'flex', gap: 26 * s, direction: 'rtl', transform: `scale(${pulse})`}}>
+        {parts.map((part, i) => {
+          const p = springP(frame, fps, 14 + i * 8, POP);
+          const tick = i === 2 ? 1 + 0.06 * Math.max(0, Math.sin((frame % fps) / fps * Math.PI)) : 1;
+          return (
+            <div key={part.label} style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 * s, opacity: clamp01(p), transform: `translateY(${(1 - clamp01(p)) * 60 * s}px) scale(${tick})`}}>
+              <div
+                style={{
+                  ...panelStyle(ctx, i === 2),
+                  width: 248 * s, height: 280 * s,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  borderRadius: ctx.isKinetic ? 10 * s : 36 * s,
+                }}
+              >
+                <Ltr style={{fontSize: 138 * s, fontWeight: 700, lineHeight: 1, color: i === 2 ? (ctx.isBento ? skin.onAccent : skin.accent2) : skin.ink, fontVariantNumeric: 'tabular-nums'}}>
+                  {String(part.value).padStart(2, '0')}
+                </Ltr>
+              </div>
+              <div style={{fontSize: 36 * s, fontWeight: 700, color: skin.muted, direction: 'rtl'}}>{part.label}</div>
+            </div>
+          );
+        })}
+      </div>
+      <Chips ctx={ctx} items={beat.items ?? []} delay={36} />
+    </div>
+  );
+};
+
+/** ١٦) قبل/بعد: فاصل بيمسح بين الحالتين وبيقف عند النتيجة. */
+const Slider: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, s} = ctx;
+  const sweep = easeP(frame, 16, Math.min(ctx.dur - 18, 16 + ctx.fps * 1.6));
+  const pos = 84 - sweep * 68; // قبل بيتراجع و«بعد» بيكشف
+  const beforeLabel = beat.items?.[0]?.label || 'قبل';
+  const afterLabel = beat.items?.[1]?.label || 'بعد';
+  const full = ctx.layout === 'full';
+  return (
+    <div style={{width: '100%', height: full ? '100%' : undefined, display: 'flex', flexDirection: 'column', gap: full ? 0 : 48 * s}}>
+      {!full ? <Header ctx={ctx} align="center" base={84} /> : null}
+      <div
+        style={{
+          position: 'relative', width: '100%', flex: full ? 1 : undefined,
+          height: full ? undefined : 980 * s,
+          borderRadius: full ? 0 : ctx.isKinetic ? 10 * s : 40 * s,
+          overflow: 'hidden',
+          border: full ? undefined : `${2 * s}px solid ${skin.border}`,
+          boxShadow: full ? undefined : `0 ${30 * s}px ${74 * s}px rgba(0,0,0,0.32)`,
+        }}
+      >
+        <ImageArt ctx={ctx} label={afterLabel} style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}} />
+        <div style={{position: 'absolute', inset: 0, clipPath: `inset(0 ${100 - pos}% 0 0)`}}>
+          <ImageArt ctx={ctx} label={beforeLabel} filter="grayscale(0.92) brightness(0.72)" style={{width: '100%', height: '100%'}} />
+        </div>
+        <div style={{position: 'absolute', top: 0, bottom: 0, left: `${pos}%`, width: 6 * s, marginLeft: -3 * s, background: '#FFFFFF', boxShadow: `0 0 ${24 * s}px rgba(0,0,0,0.5)`}} />
+        <div
+          style={{
+            position: 'absolute', top: '50%', left: `${pos}%`,
+            transform: 'translate(-50%, -50%)',
+            width: 104 * s, height: 104 * s, borderRadius: '50%',
+            background: skin.accent, color: skin.onAccent,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 44 * s, fontWeight: 700,
+            border: `${5 * s}px solid #FFFFFF`,
+            boxShadow: `0 ${16 * s}px ${40 * s}px rgba(0,0,0,0.4)`,
+          }}
+        >
+          <Ltr>‹›</Ltr>
+        </div>
+        {[
+          {label: beforeLabel, side: 'left' as const, hot: false},
+          {label: afterLabel, side: 'right' as const, hot: true},
+        ].map((tag) => (
+          <div
+            key={tag.label}
+            style={{
+              position: 'absolute', top: 44 * s,
+              ...(tag.side === 'left' ? {left: 44 * s} : {right: 44 * s}),
+              background: tag.hot ? skin.accent : 'rgba(10,10,16,0.66)',
+              color: tag.hot ? skin.onAccent : '#FFFFFF',
+              borderRadius: 99 * s, padding: `${14 * s}px ${34 * s}px`,
+              fontSize: fitLine(tag.label, 38, 320, 26) * s, fontWeight: 700,
+              backdropFilter: `blur(${8 * s}px)`,
+            }}
+          >
+            {tag.label}
+          </div>
+        ))}
+        {full ? (
+          <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${120 * s}px ${84 * s}px ${190 * s}px`, background: 'linear-gradient(180deg, transparent, rgba(0,0,0,0.72))', direction: 'rtl'}}>
+            <div style={{fontSize: fitHeadline(beat.headline, 92, 46) * s, fontWeight: 700, lineHeight: 1.3, color: '#FFFFFF'}}>{beat.headline}</div>
+            {beat.subline ? (
+              <div style={{fontSize: fitLine(beat.subline, 40, 860, 28) * s, fontWeight: 500, lineHeight: 1.55, color: 'rgba(255,255,255,0.86)', marginTop: 16 * s}}>{beat.subline}</div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      {!full ? <Chips ctx={ctx} items={(beat.items ?? []).slice(2)} delay={40} /> : null}
+    </div>
+  );
+};
+
+/** ١٧) سبوت لايت: صورة في قوس وأشعة دوّارة وميزات حواليها. */
+const Spotlight: React.FC<{ctx: Ctx}> = ({ctx}) => {
+  const {beat, skin, frame, fps, s} = ctx;
+  const enter = springP(frame, fps, 6, SNAPPY);
+  const split = ctx.layout === 'split';
+  const art = (
+    <div style={{position: 'relative', width: (split ? 470 : 640) * s, height: (split ? 560 : 680) * s, flexShrink: 0}}>
+      <div
+        style={{
+          position: 'absolute', inset: -190 * s, borderRadius: '50%',
+          background: `repeating-conic-gradient(from 0deg, ${hexA(skin.accent, ctx.isBento ? 0.16 : 0.2)} 0deg 9deg, transparent 9deg 24deg)`,
+          transform: `rotate(${frame * 0.22}deg)`,
+          opacity: easeP(frame, 4, 30),
+          maskImage: 'radial-gradient(circle, black 0%, transparent 68%)',
+          WebkitMaskImage: 'radial-gradient(circle, black 0%, transparent 68%)',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute', inset: 0, overflow: 'hidden',
+          borderRadius: ctx.isKinetic ? `${16 * s}px` : `${(split ? 235 : 320) * s}px ${(split ? 235 : 320) * s}px ${40 * s}px ${40 * s}px`,
+          border: `${3 * s}px solid ${hexA(skin.accent, 0.65)}`,
+          transform: `translateY(${(1 - clamp01(enter)) * 90 * s}px) scale(${0.94 + 0.06 * clamp01(enter)})`,
+          opacity: clamp01(enter),
+          boxShadow: ctx.isGlass ? `0 0 ${56 * s}px ${hexA(skin.accent, 0.4)}` : `0 ${32 * s}px ${78 * s}px rgba(0,0,0,0.3)`,
+        }}
+      >
+        <ImageArt ctx={ctx} style={{width: '100%', height: '100%'}} />
+      </div>
+      {beat.bigValue ? (
+        <div
+          style={{
+            position: 'absolute', bottom: -30 * s, insetInlineStart: -24 * s,
+            background: skin.accent, color: skin.onAccent,
+            borderRadius: 99 * s, padding: `${18 * s}px ${40 * s}px`,
+            fontSize: 42 * s, fontWeight: 700,
+            transform: `scale(${0.6 + 0.4 * springP(frame, fps, 30, POP)}) rotate(-4deg)`,
+            boxShadow: `0 ${18 * s}px ${44 * s}px rgba(0,0,0,0.32)`,
+          }}
+        >
+          <Ltr>{beat.bigValue}</Ltr>
+        </div>
+      ) : null}
+    </div>
+  );
+  if (split) {
+    return (
+      <div style={{width: '100%', display: 'flex', alignItems: 'center', gap: 48 * s}}>
+        <div style={{flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 40 * s}}>
+          <Header ctx={ctx} base={80} />
+          <Chips ctx={ctx} items={beat.items ?? []} delay={28} />
+        </div>
+        {art}
+      </div>
+    );
+  }
+  return (
+    <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 52 * s}}>
+      {art}
+      <div style={{textAlign: 'center', width: '100%'}}>
+        <Highlighted ctx={ctx} text={beat.headline} size={fitHeadline(beat.headline, 84)} align="center" />
+        {beat.subline ? (
+          <div style={{fontSize: fitLine(beat.subline, 38, 840, 28) * s, fontWeight: 500, lineHeight: 1.55, color: skin.muted, marginTop: 16 * s}}>{beat.subline}</div>
+        ) : null}
+      </div>
+      <Chips ctx={ctx} items={beat.items ?? []} delay={32} />
+    </div>
+  );
+};
+
 const PRIMITIVES: Record<VisualType, React.FC<{ctx: Ctx}>> = {
   'hero-word': HeroWord,
   'stat-counter': StatCounter,
@@ -1419,6 +2188,14 @@ const PRIMITIVES: Record<VisualType, React.FC<{ctx: Ctx}>> = {
   'card-stack': CardStack,
   'chart-bars': ChartBars,
   quote: Quote,
+  photo: Photo,
+  offer: Offer,
+  stars: Stars,
+  phone: Phone,
+  logo: Logo,
+  countdown: Countdown,
+  slider: Slider,
+  spotlight: Spotlight,
   cta: Cta,
 };
 
@@ -1449,10 +2226,20 @@ const BeatAudio: React.FC<{
   const itemSound: SoundName = isKinetic ? 'tick' : 'pop';
   if (beat.visual === 'cta') {
     cues.push({sound: 'click', frame: pressFrame(dur), gain: 0.85});
+  } else if (beat.visual === 'stars') {
+    for (let i = 0; i < 5; i += 1) {
+      cues.push({sound: 'chime', frame: 8 + i * 7, gain: 0.3});
+    }
+  } else if (beat.visual === 'countdown') {
+    for (let f = 14; f < dur - 6; f += 30) {
+      cues.push({sound: 'tick', frame: f, gain: 0.34});
+    }
+  } else if (beat.visual === 'offer' || beat.visual === 'logo') {
+    cues.push({sound: beat.visual === 'offer' ? 'impact' : 'shimmer', frame: 26, gain: 0.5});
   } else if (
     beat.visual === 'checklist' || beat.visual === 'comparison' ||
     beat.visual === 'map-route' || beat.visual === 'card-stack' ||
-    beat.visual === 'chart-bars'
+    beat.visual === 'chart-bars' || beat.visual === 'phone'
   ) {
     const count = Math.min(beat.items?.length ?? 0, beat.visual === 'chart-bars' ? 5 : 4);
     for (let i = 0; i < count; i += 1) {
@@ -1524,6 +2311,8 @@ const Progress: React.FC<{ctx: Ctx; index: number; total: number}> = ({ctx, inde
  * أما stagger/draw/count فبيعدّلوا إيقاع العناصر جوّه الفيجوال نفسه.
  * الخروج تلاشي خفيف، ما عدا الـCTA اللي بيفضل ظاهر لآخر فريم.
  */
+const IMAGE_VISUALS: VisualType[] = ['photo', 'phone', 'logo', 'slider', 'spotlight', 'stars'];
+
 const BeatView: React.FC<{
   beat: StoryboardBeat;
   index: number;
@@ -1533,12 +2322,26 @@ const BeatView: React.FC<{
   dur: number;
   s: number;
   isLast: boolean;
-}> = ({beat, index, total, skin, fps, dur, s, isLast}) => {
+  images: string[];
+  boardTitle: string;
+}> = ({beat, index, total, skin, fps, dur, s, isLast, images, boardTitle}) => {
   const frame = useCurrentFrame();
+  const layout = layoutForBeat(boardTitle, beat, index);
+  const seed = beatSeed(boardTitle, beat, index);
+  // صورة البيت: المعلنة بـimageIndex، وللفيجوالز الصورية من غير إعلان
+  // بنوزّع صور المشروع بالترتيب. مفيش صور = placeholder مصمم.
+  const image =
+    beat.imageIndex !== undefined
+      ? images[beat.imageIndex]
+      : IMAGE_VISUALS.includes(beat.visual) && images.length > 0
+        ? images[index % images.length]
+        : undefined;
   const ctx: Ctx = {
     beat, skin, frame, fps, dur, s,
     isGlass: skin.layout === 'glass',
     isKinetic: skin.layout === 'kinetic',
+    isBento: skin.layout === 'bento',
+    index, seed, variant: seed % 3, layout, image, boardTitle,
   };
   const Primitive = PRIMITIVES[beat.visual] ?? HeroWord;
 
@@ -1564,14 +2367,17 @@ const BeatView: React.FC<{
   const motionP = beat.motion === 'pop'
     ? springP(frame, fps, 2, POP)
     : easeP(frame, 2, 22);
+  const enterDir = seed % 3; // ٠ من تحت، ١ من اليمين، ٢ من الشمال/فوق
   const motionTransform = (() => {
     switch (beat.motion) {
       case 'rise':
-        return `translateY(${(1 - clamp01(motionP)) * 52 * s}px)`;
+        return enterDir === 0
+          ? `translateY(${(1 - clamp01(motionP)) * 52 * s}px)`
+          : `translate(${(enterDir === 1 ? 1 : -1) * (1 - clamp01(motionP)) * 64 * s}px, ${(1 - clamp01(motionP)) * 24 * s}px)`;
       case 'pop':
         return `scale(${0.93 + 0.07 * motionP})`;
       case 'slide':
-        return `translateX(${(1 - clamp01(motionP)) * 76 * s}px)`;
+        return `translateX(${(1 - clamp01(motionP)) * (enterDir === 2 ? -96 : 96) * s}px)`;
       case 'zoom':
         return `scale(${0.86 + 0.14 * clamp01(motionP)})`;
       case 'flip':
@@ -1581,6 +2387,7 @@ const BeatView: React.FC<{
     }
   })();
 
+  const fullBleed = layout === 'full' && (beat.visual === 'photo' || beat.visual === 'slider');
   const exit = beat.visual === 'cta' || isLast
     ? 1
     : interpolate(frame, [dur - 9, dur], [1, 0.25], CLAMP);
@@ -1594,13 +2401,33 @@ const BeatView: React.FC<{
         <div
           style={{
             height: '100%', boxSizing: 'border-box',
-            padding: `${118 * s}px ${84 * s}px ${148 * s}px`,
-            display: 'flex', flexDirection: 'column', justifyContent: 'center',
+            padding: fullBleed
+              ? 0
+              : layout === 'top'
+                ? `${150 * s}px ${84 * s}px ${148 * s}px`
+                : layout === 'bottom'
+                  ? `${118 * s}px ${84 * s}px ${210 * s}px`
+                  : `${118 * s}px ${84 * s}px ${148 * s}px`,
+            display: 'flex', flexDirection: 'column',
+            justifyContent: fullBleed
+              ? 'stretch'
+              : layout === 'top'
+                ? 'flex-start'
+                : layout === 'bottom'
+                  ? 'flex-end'
+                  : 'center',
             direction: 'rtl', fontFamily: skin.font, color: skin.ink,
-            transform: motionTransform, transformOrigin: 'center center',
+            transform: fullBleed ? undefined : motionTransform, transformOrigin: 'center center',
           }}
         >
-          <div style={{width: '100%', maxWidth: 920 * s, margin: '0 auto'}}>
+          <div
+            style={{
+              width: '100%',
+              maxWidth: fullBleed ? undefined : 920 * s,
+              height: fullBleed ? '100%' : undefined,
+              margin: fullBleed ? 0 : '0 auto',
+            }}
+          >
             <Primitive ctx={ctx} />
           </div>
         </div>
@@ -1620,6 +2447,14 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
   const {width, height} = useVideoConfig();
   const board = (project as unknown as {storyboard?: Storyboard}).storyboard;
   const beats = board?.beats ?? [];
+  // صور المشروع المرفوعة (data URLs): project.images هي العقد،
+  // وبنقبل أي مصدر قديم (صور المشاهد) كاحتياطي عشان مفيش صورة تضيع.
+  const projectImages = (project as unknown as {images?: unknown}).images;
+  const images: string[] = Array.isArray(projectImages)
+    ? projectImages.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    : (project.scenes ?? [])
+        .map((scene) => scene.imageUrl)
+        .filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
   const skin = skinFor(project.styleId) ?? FALLBACK_SKINS[project.styleId] ?? FALLBACK_SKINS.kinetic;
   const fps = project.format?.fps || 30;
   // تصميم عمودي 1080x1920 أولًا، وبيتصغّر بأمان للمربع والأفقي.
@@ -1657,6 +2492,8 @@ export const DynamicVideo: React.FC<{project: Project; muted?: boolean}> = ({pro
           dur={frames}
           s={s}
           isLast={index === beats.length - 1}
+          images={images}
+          boardTitle={board?.title ?? project.name ?? ''}
         />
         <BeatAudio
           beat={beat}

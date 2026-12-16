@@ -1,6 +1,9 @@
 import type {Script, ScriptBeat, ScriptKind, SceneType, StyleId} from '../../src/schema/project';
 import {fitScriptToStyle} from '../../src/schema/styleStructure';
 import {fitStoryboard} from '../../src/schema/storyboard';
+import {MAX_PROJECT_IMAGES, base64Bytes, type InlineImage} from './image';
+
+export type {InlineImage};
 
 /**
  * Client for the Supabase Edge Function that talks to Gemini.
@@ -44,7 +47,60 @@ const cleanDeep = (value: unknown, depth = 0): unknown => {
   );
 };
 
-const toScripts = (raw: unknown, targetSeconds: number): Script[] => {
+/**
+ * بيحافظ على imageIndex اللي الموديل اختاره لكل بيت (لو تظبيط الستوري
+ * بورد شاله)، وبيتأكد إن كل صورة مرفوعة ظهرت في بيت واحد على الأقل
+ * (غير بيت الدعوة الأخير لو فيه بديل) عشان الصور متبقاش زينة بره الفيديو.
+ */
+const ensureImageBeats = (storyboard: unknown, rawStoryboard: unknown, imageCount: number): void => {
+  if (imageCount <= 0 || !storyboard || typeof storyboard !== 'object') return;
+  const beats = (storyboard as {beats?: unknown}).beats;
+  if (!Array.isArray(beats) || beats.length === 0) return;
+  const rawBeats = (rawStoryboard as {beats?: unknown} | null)?.beats;
+  const valid = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < imageCount ? value : null;
+  beats.forEach((beat, index) => {
+    if (!beat || typeof beat !== 'object') return;
+    const record = beat as Record<string, unknown>;
+    const own = valid(record.imageIndex);
+    if (own !== null) return;
+    delete record.imageIndex;
+    // الاسترجاع بالترتيب آمن بس لو عدد البيتز متغيّرش في التظبيط.
+    if (Array.isArray(rawBeats) && rawBeats.length === beats.length) {
+      const fromRaw = valid((rawBeats[index] as Record<string, unknown> | null)?.imageIndex);
+      if (fromRaw !== null) record.imageIndex = fromRaw;
+    }
+  });
+  const used = new Set(
+    beats.map((beat) => valid((beat as Record<string, unknown>)?.imageIndex)).filter((v): v is number => v !== null),
+  );
+  // بيتز photo/logo من غير رقم تاخد صورة الأول قبل توزيع الباقي.
+  for (const beat of beats) {
+    if (!beat || typeof beat !== 'object') continue;
+    const record = beat as Record<string, unknown>;
+    if ((record.visual === 'photo' || record.visual === 'logo') && valid(record.imageIndex) === null) {
+      const free = Array.from({length: imageCount}, (_, i) => i).find((i) => !used.has(i));
+      record.imageIndex = free ?? 0;
+      used.add(record.imageIndex as number);
+    }
+  }
+  for (let imageIndex = 0; imageIndex < imageCount; imageIndex += 1) {
+    if (used.has(imageIndex)) continue;
+    const target =
+      beats.find(
+        (beat, index) =>
+          beat && typeof beat === 'object' &&
+          valid((beat as Record<string, unknown>).imageIndex) === null &&
+          (index < beats.length - 1 || beats.length === 1),
+      ) ?? beats[0];
+    if (target && typeof target === 'object') {
+      (target as Record<string, unknown>).imageIndex = imageIndex;
+      used.add(imageIndex);
+    }
+  }
+};
+
+const toScripts = (raw: unknown, targetSeconds: number, imageCount = 0): Script[] => {
   if (!Array.isArray(raw)) return [];
   const scripts: Script[] = [];
   for (const item of raw) {
@@ -83,7 +139,10 @@ const toScripts = (raw: unknown, targetSeconds: number): Script[] => {
         targetSeconds,
         fallbackTitle: script.title,
       });
-      if (storyboard) (script as any).storyboard = storyboard;
+      if (storyboard) {
+        ensureImageBeats(storyboard, entry.storyboard, imageCount);
+        (script as any).storyboard = storyboard;
+      }
     }
     scripts.push(script);
   }
@@ -97,7 +156,27 @@ export type GeminiRequest = {
   /** اتجاه الكادر: رأسي (ريلز/ستوري) أو أفقي (يوتيوب) — بيأثر على طول الجملة. */
   aspect?: 'portrait' | 'landscape' | 'square';
   language?: string;
+  /** صور المستخدم (لحد ٤) — Gemini بيقراها ويبني السيناريو عليها. */
+  images?: InlineImage[];
   signal?: AbortSignal;
+};
+
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** سقف العميل لكل صورة؛ الصور المضغوطة عندنا هدفها أقل من ~350KB. */
+const MAX_IMAGE_BYTES = 512 * 1024;
+
+const validateImages = (images: InlineImage[] | undefined): string | null => {
+  if (!images || images.length === 0) return null;
+  if (images.length > MAX_PROJECT_IMAGES) return `أقصى عدد صور ${MAX_PROJECT_IMAGES}. شيل صورة وجرّب تاني.`;
+  for (const image of images) {
+    if (!IMAGE_MIME_TYPES.includes(image.mimeType) || !/^[A-Za-z0-9+/=]+$/.test(image.data)) {
+      return 'في صورة مش مقروءة. شيلها وارفعها تاني.';
+    }
+    if (base64Bytes(image.data) > MAX_IMAGE_BYTES) {
+      return 'في صورة كبيرة أوي. شيلها وارفع نسخة أصغر.';
+    }
+  }
+  return null;
 };
 
 export const generateWithGemini = async (
@@ -111,6 +190,9 @@ export const generateWithGemini = async (
   if (!isGeminiConfigured()) {
     return {ok: false, code: 'not_configured', message: 'الدالة لسه متظبطتش، فبنستخدم الوضع التجريبي.'};
   }
+  const imageError = validateImages(request.images);
+  if (imageError) return {ok: false, code: 'invalid_images', message: imageError};
+  const images = request.images ?? [];
   try {
     const response = await fetch(GEMINI_ENDPOINT, {
       method: 'POST',
@@ -121,6 +203,8 @@ export const generateWithGemini = async (
         durationSeconds: request.durationSeconds,
         aspect: request.aspect,
         language: request.language ?? 'ar',
+        // من غير صور الطلب بيبقى زي ما كان بالظبط.
+        ...(images.length > 0 ? {images} : {}),
       }),
       signal,
     });
@@ -135,7 +219,7 @@ export const generateWithGemini = async (
       };
     }
     const targetSeconds = request.durationSeconds ?? 30;
-    const rawScripts = toScripts(data.scripts, targetSeconds);
+    const rawScripts = toScripts(data.scripts, targetSeconds, images.length);
     const styleId = (request.styleId ?? 'typo') as StyleId;
     // fitScriptToStyle بينشر السكربت (...script) فالستوري بورد بيعدي معاه.
     const scripts = rawScripts.map((script) => fitScriptToStyle(script, styleId, targetSeconds));

@@ -11,6 +11,8 @@ type Props = {
   autoPlay?: boolean;
   className?: string;
   style?: React.CSSProperties;
+  /** قفزة لفريم معيّن (فتح بيت في الستوري بورد) — الـnonce بيفرّق تكرار نفس الفريم. */
+  seek?: {frame: number; nonce: number} | null;
 };
 
 /** Live Remotion preview: the same component the MP4 render uses. */
@@ -21,6 +23,7 @@ export const Preview: React.FC<Props> = ({
   autoPlay = false,
   className = '',
   style,
+  seek = null,
 }) => {
   const landscape = project.format.width > project.format.height;
   const [muted, setMuted] = useState(false);
@@ -30,6 +33,11 @@ export const Preview: React.FC<Props> = ({
     window.addEventListener('motion:pause-preview', pause);
     return () => window.removeEventListener('motion:pause-preview', pause);
   }, []);
+  useEffect(() => {
+    if (!seek) return;
+    playerRef.current?.seekTo(Math.max(0, seek.frame));
+    playerRef.current?.play();
+  }, [seek]);
   const toggleMute = (): void => {
     setMuted((value) => {
       const next = !value;
@@ -42,6 +50,7 @@ export const Preview: React.FC<Props> = ({
       className={`phone-frame ${landscape ? 'landscape' : ''} ${className}`}
       style={{aspectRatio: `${project.format.width} / ${project.format.height}`, ...style}}
     >
+      {controls ? (
       <button
         type="button"
         className="preview-mute"
@@ -51,6 +60,7 @@ export const Preview: React.FC<Props> = ({
       >
         {muted ? 'كتم' : 'صوت'}
       </button>
+      ) : null}
       <Player
         ref={playerRef}
         component={StyledVideo}

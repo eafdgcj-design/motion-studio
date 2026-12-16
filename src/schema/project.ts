@@ -130,6 +130,12 @@ export type Project = {
   /** classic = القوالب الستة الثابتة، dynamic = محرك المشاهد من الستوري بورد. */
   engine?: 'classic' | 'dynamic';
   storyboard?: Storyboard | null;
+  /**
+   * صور رفعها المستخدم قبل التوليد (data URLs مضغوطة، لحد ٤).
+   * بيت الستوري بورد بيشاور عليها بـimageIndex (0-based) عشان تظهر
+   * في المعاينة والتصدير، وGemini بيقراها وقت كتابة السيناريو.
+   */
+  images?: string[];
   script: Script | null;
   scriptSource: 'demo' | 'gemini' | 'manual';
   /** المدة اللي المستخدم اختارها في خطوة الفكرة (١٥/٣٠/٤٥ ثانية). */
@@ -301,11 +307,13 @@ export const createProject = (overrides: Partial<Project> = {}): Project => {
     name: 'مشروع جديد',
     idea: '',
     language: 'ar',
-    styleId: 'kinetic',
+    // الافتراضي واحد من ستايلات موشنا المركّزة (تايبو حركي).
+    styleId: 'typo',
     format: FORMATS.vertical,
     scenes: [newScene('title'), newScene('cta')],
     script: null,
     scriptSource: 'manual',
+    images: [],
     voice: {
       enabled: false,
       provider: 'none',
@@ -419,6 +427,17 @@ export const validateProject = (input: unknown): Validation => {
       scenes,
       engine: record.engine === 'dynamic' ? 'dynamic' : 'classic',
       storyboard: (record.storyboard as Storyboard | null) ?? null,
+      // صور المستخدم بتفضل مع المشروع بعد الحفظ/التحميل (لحد ٤، data URL أو https).
+      images: Array.isArray(record.images)
+        ? record.images
+            .filter(
+              (image): image is string =>
+                typeof image === 'string' &&
+                image.length <= 700_000 &&
+                (/^data:image\/(?:jpeg|png|webp);base64,/.test(image) || image.startsWith('https://')),
+            )
+            .slice(0, 4)
+        : [],
       script: (record.script as Script | null) ?? null,
       scriptSource:
         record.scriptSource === 'gemini' || record.scriptSource === 'demo' ? record.scriptSource : 'manual',

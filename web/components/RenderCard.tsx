@@ -131,8 +131,8 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
   return (
     <Card>
       <SectionTitle
-        title="اعمل الفيديو من هنا"
-        subtitle="الرندر بيتم جوه المتصفح نفسه على الموبايل — من غير كمبيوتر ومن غير سيرفر."
+        title="حمّل الفيديو"
+        subtitle="بيترندر جوه متصفحك على الجهاز نفسه — من غير كمبيوتر ومن غير سيرفر. سيب التاب مفتوح لحد ما يخلص."
         badge={
           check?.ok ? (
             <Badge tone={check.format.extension === 'mp4' ? 'ready' : 'demo'}>{check.format.label}</Badge>
@@ -162,18 +162,14 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
         )}
 
         <div className="small">
-          {totalSeconds(project).toFixed(1)} ثانية · {frames} إطار · مؤثرات صوتية مع الحركة
-          {check?.ok && !check.format.audioCodec ? ' (المتصفح ده مش بيدعم ترميز الصوت، الفيديو هيطلع صامت)' : ''}
+          {totalSeconds(project).toFixed(1)} ثانية · {frames} إطار
+          {check?.ok
+            ? check.format.extension === 'mp4'
+              ? ' · MP4 جاهز لأي موبايل وواتساب'
+              : ' · المتصفح ده هيطلّع WebM بدل MP4 (واتساب ممكن ما يقبلوش)'
+            : ''}
+          {check?.ok && !check.format.audioCodec ? ' · تنبيه: المتصفح مش بيدعم ترميز الصوت، الفيديو هيطلع صامت' : ''}
         </div>
-
-        {check?.ok ? (
-          <p className="small" style={{margin: 0}}>
-            <strong>الصيغة:</strong> {check.format.label} —{' '}
-            {check.format.extension === 'mp4'
-              ? 'المتصفح ده بيعرف يرمّز MP4/H.264، والملف هيتفتح على أي موبايل وعلى واتساب على طول.'
-              : 'المتصفح ده مش بيعرف يرمّز MP4/H.264، فهيطلع WebM وبيشتغل على الموبايل والكمبيوتر، بس واتساب ممكن ما يقبلوش — لو محتاج MP4 اعمله من الرندر على جهاز كمبيوتر تحت.'}
-          </p>
-        ) : null}
 
         {stage === 'rendering' ? (
           <div className="stack" style={{gap: 8}}>
@@ -196,7 +192,13 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
           </div>
         ) : (
           <div className="row">
-            <Button variant="primary" onClick={() => void start()} disabled={!check?.ok || stage === 'checking'}>
+            <Button
+              variant="primary"
+              className="hero"
+              loading={stage === 'checking'}
+              onClick={() => void start()}
+              disabled={!check?.ok || stage === 'checking'}
+            >
               {stage === 'done' ? 'اعمل نسخة تانية' : 'تحميل الفيديو MP4'}
             </Button>
             {stage === 'checking' ? <span className="small">بنتأكد إن المتصفح يقدر يرمّز فيديو…</span> : null}
@@ -204,9 +206,9 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
         )}
 
         {stage === 'error' && error ? (
-          <p className="small" style={{color: 'var(--danger, #ff8080)'}}>
-            {error}
-          </p>
+          <div className="notice error" role="alert">
+            <span className="small" style={{color: 'var(--text)'}}>{error}</span>
+          </div>
         ) : null}
 
         {result ? (
@@ -221,16 +223,16 @@ export const RenderCard: React.FC<{project: Project; forcedScale?: number}> = ({
               </span>
             </div>
             {result.audioError ? (
-              <p className="small" style={{color: '#ffb4a8'}}>
-                الصوت مخرجش مع الملف: {result.audioError}
-              </p>
-            ) : null}
-            <p className="small">
-              طلع فعلاً <strong>{result.label}</strong> (ملف .{result.ext}) —{' '}
-              {result.ext === 'mp4'
-                ? 'ده اللي طلبناه والمتصفح قدر عليه.'
-                : 'لأن المتصفح ده مش بيدعم ترميز MP4/H.264؛ الملف شغال عادي، ومحتوى الفيديو نفسه مطابق للمعاينة.'}
-            </p>
+              <div className="notice demo" role="alert">
+                <span className="small" style={{color: 'var(--text)'}}>الصوت مخرجش مع الملف: {result.audioError}</span>
+              </div>
+            ) : (
+              <div className="notice ok" role="status">
+                <span className="small" style={{color: 'var(--text)'}}>
+                  الفيديو جاهز بصيغة <strong>{result.label}</strong> — حمّله من الزر اللي فوق وشاركه.
+                </span>
+              </div>
+            )}
           </div>
         ) : null}
 

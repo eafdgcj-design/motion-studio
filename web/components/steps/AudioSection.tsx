@@ -9,24 +9,15 @@ type Props = {
   hint: string;
   accept: string;
   selectedId: string | null;
-  volume: number;
   onPick: (item: AudioItem, url: string) => void;
-  onVolume: (value: number) => void;
   extra?: React.ReactNode;
 };
 
-/** قسم واحد من مكتبة الصوت: رفع + قائمة محفوظة + استماع سريع + مستوى. */
-export const AudioSection: React.FC<Props> = ({
-  kind,
-  title,
-  hint,
-  accept,
-  selectedId,
-  volume,
-  onPick,
-  onVolume,
-  extra,
-}) => {
+/**
+ * ملفات صوت المستخدم المحفوظة على جهازه: رفع + استماع + اختيار.
+ * مستوى الصوت بيتحكم فيه القسم الأب بس — مفيش منزلق مكرر هنا.
+ */
+export const AudioSection: React.FC<Props> = ({kind, title, hint, accept, selectedId, onPick, extra}) => {
   const [items, setItems] = useState<AudioItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +51,10 @@ export const AudioSection: React.FC<Props> = ({
 
   return (
     <div className="stack" style={{gap: 10}}>
-      <div className="row between" style={{gap: 8, flexWrap: 'wrap'}}>
+      <div className="row between wrap">
         <strong>{title}</strong>
-        <Button variant="secondary" small onClick={() => inputRef.current?.click()} disabled={busy}>
-          {busy ? 'بيتحفظ…' : kind === 'music' ? 'ارفع موسيقى خلفية (MP3/WAV)' : 'ارفع ملف تعليق صوتي'}
+        <Button variant="secondary" small loading={busy} onClick={() => inputRef.current?.click()}>
+          {busy ? 'بيتحفظ…' : kind === 'music' ? 'ارفع موسيقى (MP3/WAV)' : 'ارفع تسجيلك'}
         </Button>
       </div>
       <span className="small">{hint}</span>
@@ -74,77 +65,69 @@ export const AudioSection: React.FC<Props> = ({
         style={{display: 'none'}}
         onChange={(event) => void upload(event.target.files?.[0])}
       />
-      {error ? <span className="small" style={{color: '#ff8080'}}>{error}</span> : null}
-      {items.length === 0 ? (
-        <span className="small">مفيش ملفات محفوظة لسه.</span>
-      ) : (
+      {error ? (
+        <span className="small" role="alert" style={{color: 'var(--danger)'}}>
+          {error}
+        </span>
+      ) : null}
+      {items.length > 0 ? (
         <div className="stack" style={{gap: 8}}>
           {items.map((item) => (
-            <div key={item.id} className="row between" style={{gap: 8, flexWrap: 'wrap'}}>
-              <span className="small" style={{maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+            <div key={item.id} className={`track-row ${selectedId === item.id ? 'selected' : ''}`}>
+              <button
+                type="button"
+                className={`play-btn ${playing === item.id ? 'playing' : ''}`}
+                aria-label={playing === item.id ? `إيقاف ${item.name}` : `استماع ${item.name}`}
+                onClick={async () => {
+                  const url = await audioUrl(item.id);
+                  if (!url) return;
+                  window.dispatchEvent(new Event('motion:pause-preview'));
+                  audioRef.current?.pause();
+                  if (playing === item.id) {
+                    setPlaying(null);
+                    return;
+                  }
+                  const audio = new Audio(url);
+                  audioRef.current = audio;
+                  audio.volume = 0.8;
+                  audio.onended = () => setPlaying(null);
+                  void audio.play();
+                  setPlaying(item.id);
+                }}
+              >
+                {playing === item.id ? '❚❚' : '▶'}
+              </button>
+              <span
+                className="small"
+                style={{flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)'}}
+              >
                 {item.name} · {item.seconds ? `${item.seconds.toFixed(1)} ث` : '—'}
               </span>
-              <div className="row" style={{gap: 6}}>
-                <Button
-                  variant="ghost"
-                  small
-                  onClick={async () => {
-                    const url = await audioUrl(item.id);
-                    if (!url) return;
-                    window.dispatchEvent(new Event('motion:pause-preview'));
-                    audioRef.current?.pause();
-                    if (playing === item.id) {
-                      setPlaying(null);
-                      return;
-                    }
-                    const audio = new Audio(url);
-                    audioRef.current = audio;
-                    audio.volume = 0.8;
-                    audio.onended = () => setPlaying(null);
-                    void audio.play();
-                    setPlaying(item.id);
-                  }}
-                >
-                  {playing === item.id ? 'إيقاف' : 'استماع'}
-                </Button>
-                <Button
-                  variant={selectedId === item.id ? 'primary' : 'secondary'}
-                  small
-                  onClick={async () => {
-                    const url = await audioUrl(item.id);
-                    if (url) onPick(item, url);
-                  }}
-                >
-                  {selectedId === item.id ? 'مستخدم' : 'استخدم'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  small
-                  onClick={async () => {
-                    await removeAudio(item.id);
-                    await refresh();
-                  }}
-                >
-                  حذف
-                </Button>
-              </div>
+              <Button
+                variant={selectedId === item.id ? 'primary' : 'secondary'}
+                small
+                onClick={async () => {
+                  const url = await audioUrl(item.id);
+                  if (url) onPick(item, url);
+                }}
+              >
+                {selectedId === item.id ? 'مستخدم' : 'استخدم'}
+              </Button>
+              <Button
+                variant="ghost"
+                small
+                aria-label={`حذف ${item.name} من المكتبة`}
+                onClick={async () => {
+                  await removeAudio(item.id);
+                  await refresh();
+                }}
+              >
+                حذف
+              </Button>
             </div>
           ))}
         </div>
-      )}
-      <label className="small" style={{display: 'flex', alignItems: 'center', gap: 10}}>
-        المستوى
-        <input
-          aria-label={`${title} — المستوى`}
-          type="range"
-          min={0}
-          max={100}
-          value={Math.round(volume * 100)}
-          onChange={(event) => onVolume(Number(event.target.value) / 100)}
-          style={{flex: 1}}
-        />
-        <span className="mono">{Math.round(volume * 100)}%</span>
-      </label>
+      ) : null}
       {extra}
     </div>
   );

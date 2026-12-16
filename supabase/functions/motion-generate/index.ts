@@ -20,6 +20,36 @@ const API_KEY = Deno.env.get('GEMINI_API_KEY');
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? '*';
 
 const MAX_IDEA_CHARS = 500;
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 512 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 1600 * 1024;
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+type InlineImage = {mimeType: string; data: string};
+
+/** تحقق صارم من صور العميل قبل ما توصل لـGemini: عدد ونوع وحجم base64. */
+const parseImages = (raw: unknown): {images: InlineImage[]} | {error: string} => {
+  if (raw === undefined || raw === null) return {images: []};
+  if (!Array.isArray(raw)) return {error: 'الصور لازم تكون مصفوفة.'};
+  if (raw.length > MAX_IMAGES) return {error: `أقصى عدد صور ${MAX_IMAGES}.`};
+  const images: InlineImage[] = [];
+  let totalBytes = 0;
+  for (const entry of raw) {
+    const record = (typeof entry === 'object' && entry !== null ? entry : {}) as {mimeType?: unknown; data?: unknown};
+    const mimeType = typeof record.mimeType === 'string' ? record.mimeType : '';
+    const data = typeof record.data === 'string' ? record.data : '';
+    if (!IMAGE_MIME_TYPES.includes(mimeType)) return {error: 'نوع صورة مش مدعوم. استخدم JPG أو PNG أو WebP.'};
+    if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+      return {error: 'في صورة بياناتها مش سليمة. ارفعها تاني.'};
+    }
+    const bytes = Math.floor((data.length * 3) / 4);
+    if (bytes > MAX_IMAGE_BYTES) return {error: 'في صورة كبيرة أوي. صغّرها وجرّب تاني.'};
+    totalBytes += bytes;
+    if (totalBytes > MAX_TOTAL_IMAGE_BYTES) return {error: 'حجم الصور كلها كبير أوي. قلّل عددها أو صغّرها.'};
+    images.push({mimeType, data});
+  }
+  return {images};
+};
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 10;
 
@@ -117,7 +147,7 @@ const rolesFor = (styleId: string, count: number): RoleDef[] => {
   return roles;
 };
 
-const buildPrompt = (styleId: string, aspectBrief: string, sceneCount: number, durationSeconds: number): string => {
+const buildPrompt = (styleId: string, aspectBrief: string, sceneCount: number, durationSeconds: number, imageCount = 0): string => {
   const structure = STYLE_STRUCTURE[styleId] ?? STYLE_STRUCTURE.typo;
   const roles = rolesFor(styleId, sceneCount);
   const lines = roles.map((r, i) => {
@@ -126,6 +156,17 @@ const buildPrompt = (styleId: string, aspectBrief: string, sceneCount: number, d
     return `${i + 1}. type="${r.type}" (${r.role}): ${r.guidance}. title ${r.titleMax} حرف كحد أقصى، subtitle ${r.subtitleMax} حرف كحد أقصى، ${items}، ${num}.`;
   });
   const spokenChars = Math.round((durationSeconds / sceneCount) * 13);
+  // لما فيه صور مرفوعة، السيناريو لازم يتبني على اللي باين فيها فعلًا
+  // والصور تظهر في الفيديو عن طريق imageIndex، مش تبقى مجرد مرجع.
+  const imageBrief = imageCount > 0
+    ? `
+المستخدم رفع ${imageCount} ${imageCount === 1 ? 'صورة' : 'صور'} قبل النص ده بالترتيب: ${Array.from({length: imageCount}, (_, i) => `الصورة ${i + 1} هي imageIndex=${i}`).join('، ')}. بص عليها كويس الأول وابنِ السيناريوهات والستوري بورد على اللي باين فيها فعلًا: المنتج أو المكان، اسم البراند واللوجو، الألوان، وأي نص أو سعر أو رقم مقروء فيها. ممنوع تخترع ادعاءات أو أسعار أو أرقام مش باينة في الصور ولا مكتوبة في الفكرة، ولو النص في الصورة مش واضح متخمنوش.
+- كل بيت هيعرض صورة مرفوعة لازم يحمل "imageIndex" برقم الصورة (0-based). لازم على الأقل بيت واحد في كل سيناريو يعرض صورة مرفوعة، ويفضّل كل صورة تظهر مرة على الأقل لو عدد البيتز يسمح.
+- وزّع الصور على بيتز مناسبة لمعناها: photo أو spotlight لصورة المنتج/المكان، logo للوجو، وينفع imageIndex كمان مع hero-word وcard-stack وcta لما الصورة بتقوّي البيت.
+- نوّع البنية بين السيناريوهات التلاتة: ترتيب ظهور الصور والفيجوالز حوالينها مختلف في كل سيناريو، مش نفس التسلسل.
+- البيتز اللي مش هتعرض صورة متكتبش فيها imageIndex خالص.
+`
+    : '';
   return `انت كاتب سيناريوهات ومخرج موشن جرافيك قصيرة بالعربي المصري.
 المستخدم هيديك فكرة فيديو ونمط بصري ومدة. رجّع ٣ سيناريوهات مختلفة، كل واحد ${sceneCount} مشاهد بالظبط (إجمالي ${durationSeconds} ثانية) بالترتيب والأدوار دي، متغيّرش الترتيب ولا الأنواع:
 النمط البصري: ${structure.brief}
@@ -145,12 +186,20 @@ ${lines.join('\n')}
 - map-route: مكان أو مسافة أو مشوار، items فيها label المكان وvalue المسافة/الوقت من الفكرة.
 - card-stack: خيارات أو باقات أو أسعار، items فيها label الخيار وvalue السعر/القيمة.
 - quote: شهادة أو جملة على لسان عميل/شخص من الفكرة.
+- offer: عرض أو خصم أو سعر من الفكرة/الصورة بس، الرقم في bigValue.
+- stars: تقييم بالنجوم مذكور في الفكرة/الصورة بس، الرقم في bigValue.
+- phone: خطوة على موبايل/تطبيق (حجز، طلب، تسجيل) من الفكرة.
+- countdown: عدّ تنازلي أو مهلة/موعد مذكور في الفكرة بس.
+- slider: قبل/بعد بصري أو مقارنة تدريجية، items عنصرين (قبل/بعد).
+- spotlight: تسليط ضوء على عنصر واحد مهم (منتج/ميزة) من الفكرة أو صورة مرفوعة.
+- photo: صورة مرفوعة هي البطل — بس لو فيه صور مرفوعة ومعاها imageIndex.
+- logo: اللوجو المرفوع هو البطل (غالبًا أول أو آخر بيت) — بس لو فيه صور ومعاها imageIndex.
 - cta: آخر بيت دايمًا، دعوة واحدة واضحة ووسيلة التواصل في subline لو موجودة في الفكرة.
 كل بيت فيه: purpose وظيفته في الحكاية بكلمتين، spoken سطر التعليق الصوتي بالمصري زي ما هيتقال بالظبط (جملة طبيعية كاملة حوالي ${spokenChars} حرف، مش تكرار لعنوان الشاشة)، headline عنوان الشاشة القصير (٤٢ حرف كحد أقصى)، subline سطر توضيحي (٦٠ حرف كحد أقصى)، visual، items لحد ٤ عناصر (label ٣٤ حرف، value ١٦، note ٤٠؛ وvalue/note فاضيين "" لو مش لازمين)، bigValue الرقم الكبير في stat-counter وchart-bars وفاضي "" في غيرهم، emphasis كلمة واحدة من headline تتأكد بصريًا، motion وtransition وsfx يناسبوا الفيجوال والمحتوى، وweight من 0.5 لـ2 حسب أهمية البيت ووقته.
 - نوّع الفيجوالز بين البيتز، وبين السيناريوهات التلاتة: كل سيناريو تسلسل فيجوالز مختلف عن التانيين، ومتكررش نفس الفيجوال في بيتين ورا بعض إلا لو المحتوى بيفرضه.
-- ممنوع اختراع أرقام أو أسعار أو مسافات مش في الفكرة، في bigValue وitems كمان؛ لو مفيش رقم حقيقي في الفكرة متستخدمش stat-counter ولا chart-bars.
-"visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: fade, wipe, push, zoom, none. "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, none.
-رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","spoken":"...","headline":"...","subline":"...","visual":"hero-word","items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
+- ممنوع اختراع أرقام أو أسعار أو مسافات مش في الفكرة، في bigValue وitems كمان؛ لو مفيش رقم حقيقي في الفكرة متستخدمش stat-counter ولا chart-bars.${imageBrief}
+"visual" واحد من: hero-word, stat-counter, checklist, comparison, map-route, card-stack, chart-bars, quote, photo, offer, stars, phone, logo, countdown, slider, spotlight, cta. "motion" واحد من: rise, pop, slide, draw, count, flip, zoom, stagger. "transition" واحد من: fade, wipe, push, zoom, none. "sfx" واحد من: whoosh, pop, riser, impact, shimmer, chime, pencil, tick, pin, click, tone, thud, rustle, tear, none.
+رجّع JSON فقط بالشكل: {"scripts":[{"kind":"commercial","title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"type":"title","title":"...","subtitle":"...","items":[],"bigNumber":""}],"storyboard":{"title":"اسم السيناريو","logline":"سطر عن الفكرة","beats":[{"purpose":"الخطاف","spoken":"...","headline":"...","subline":"...","visual":"hero-word",${imageCount > 0 ? '"imageIndex":0,' : ''}"items":[{"label":"...","value":"","note":""}],"bigValue":"","emphasis":"...","motion":"rise","transition":"none","sfx":"whoosh","weight":1}]}}]}
 "kind" واحد من: commercial, story, creative.`;
 };
 
@@ -165,17 +214,24 @@ const clampText = (value: unknown, max: number): string => {
 
 // مراية src/schema/storyboard.ts على السيرفر (نفس الـenums والحدود
 // واشتقاق المدد) — الدالة متقدرش تستورد من src، فلو عدّلت هناك عدّل هنا.
-const VISUAL_TYPES = ['hero-word', 'stat-counter', 'checklist', 'comparison', 'map-route', 'card-stack', 'chart-bars', 'quote', 'cta'];
+const VISUAL_TYPES = [
+  'hero-word', 'stat-counter', 'checklist', 'comparison', 'map-route', 'card-stack', 'chart-bars', 'quote',
+  'photo', 'offer', 'stars', 'phone', 'logo', 'countdown', 'slider', 'spotlight', 'cta',
+];
 const MOTION_KINDS = ['rise', 'pop', 'slide', 'draw', 'count', 'flip', 'zoom', 'stagger'];
 const TRANSITIONS = ['fade', 'wipe', 'push', 'zoom', 'none'];
 const SFX_CUES = ['whoosh', 'pop', 'riser', 'impact', 'shimmer', 'chime', 'pencil', 'tick', 'pin', 'click', 'tone', 'thud', 'rustle', 'tear', 'none'];
 const DEFAULT_MOTION: Record<string, string> = {
   'hero-word': 'rise', 'stat-counter': 'count', checklist: 'stagger', comparison: 'slide',
   'map-route': 'draw', 'card-stack': 'flip', 'chart-bars': 'rise', quote: 'rise', cta: 'pop',
+  photo: 'zoom', offer: 'pop', stars: 'pop', phone: 'slide', logo: 'zoom', countdown: 'count',
+  slider: 'slide', spotlight: 'zoom',
 };
 const DEFAULT_SFX: Record<string, string> = {
   'hero-word': 'whoosh', 'stat-counter': 'tick', checklist: 'tick', comparison: 'whoosh',
   'map-route': 'pin', 'card-stack': 'pop', 'chart-bars': 'tick', quote: 'shimmer', cta: 'chime',
+  photo: 'shimmer', offer: 'impact', stars: 'chime', phone: 'click', logo: 'shimmer',
+  countdown: 'tick', slider: 'whoosh', spotlight: 'riser',
 };
 
 const oneOf = (value: unknown, allowed: string[]): string | null =>
@@ -184,7 +240,7 @@ const oneOf = (value: unknown, allowed: string[]): string | null =>
 type FittedBeat = Record<string, unknown> & {visual: string; spoken: string; weight: number; seconds: number};
 
 /** تظبيط ستوري بورد الموديل: enums وحدود نص وآخر بيت cta ومدد من طول الكلام. */
-const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: number): unknown => {
+const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: number, imageCount = 0): unknown => {
   const board = (raw ?? {}) as {title?: unknown; logline?: unknown; beats?: unknown};
   const source = (Array.isArray(board.beats) ? board.beats : [])
     .filter((beat): beat is Record<string, unknown> => typeof beat === 'object' && beat !== null && !Array.isArray(beat));
@@ -223,6 +279,17 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
       visual = isLast ? 'cta' : isFirst ? 'hero-word' : bigValue ? 'stat-counter' : items.length > 0 ? 'checklist' : 'hero-word';
     }
     if (isLast) visual = 'cta';
+    // imageIndex صالح بس لو فيه صورة مرفوعة بالرقم ده فعلًا.
+    const imageIndexRaw = typeof entry.imageIndex === 'number' ? entry.imageIndex : Number(entry.imageIndex);
+    const imageIndex =
+      imageCount > 0 && Number.isInteger(imageIndexRaw) && imageIndexRaw >= 0 && imageIndexRaw < imageCount
+        ? imageIndexRaw
+        : null;
+    // photo/logo من غير أي صورة مرفوعة مينفعوش يتعرضوا، نرجع لفيجوال آمن.
+    // لو فيه صور بس الموديل نسي الرقم، بنسيب الفيجوال والضمان تحت بيعيّن صورة.
+    if ((visual === 'photo' || visual === 'logo') && imageCount === 0) {
+      visual = isLast ? 'cta' : 'hero-word';
+    }
     const weightRaw = typeof entry.weight === 'number' ? entry.weight : Number(entry.weight);
     beats.push({
       id: `beat-${beats.length + 1}`,
@@ -231,6 +298,7 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
       headline,
       subline,
       visual,
+      ...(imageIndex !== null ? {imageIndex} : {}),
       items,
       bigValue,
       emphasis: clampText(entry.emphasis, 34),
@@ -243,6 +311,27 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
   });
   if (beats.length === 0) return undefined;
   beats[beats.length - 1].visual = 'cta';
+  // ضمان أخير: كل صورة مرفوعة تظهر في بيت واحد على الأقل حتى لو
+  // الموديل نسي يشاور عليها — بنوزع الناقص على بيتز فاضية (غير الدعوة).
+  if (imageCount > 0) {
+    const used = new Set(beats.map((beat) => beat.imageIndex).filter((v): v is number => typeof v === 'number'));
+    // بيتز photo/logo اللي الموديل نسي رقمها تاخد صورة الأول (غير مستخدمة لو أمكن).
+    for (const beat of beats) {
+      if ((beat.visual === 'photo' || beat.visual === 'logo') && typeof beat.imageIndex !== 'number') {
+        const free = Array.from({length: imageCount}, (_, i) => i).find((i) => !used.has(i));
+        beat.imageIndex = free ?? 0;
+        used.add(beat.imageIndex);
+      }
+    }
+    for (let imageIndex = 0; imageIndex < imageCount; imageIndex += 1) {
+      if (used.has(imageIndex)) continue;
+      const target =
+        beats.find((beat, index) => typeof beat.imageIndex !== 'number' && (index < beats.length - 1 || beats.length === 1)) ??
+        beats[0];
+      target.imageIndex = imageIndex;
+      used.add(imageIndex);
+    }
+  }
 
   // مدد من طول الـspoken (~13 حرف/ثانية) موزعة على المدة المستهدفة
   // بنسب الوزن، بحد أدنى 2.2ث للبيت و3ث للدعوة طول ما الهدف يسمح.
@@ -286,7 +375,7 @@ const fitStoryboard = (raw: unknown, fallbackTitle: string, targetSeconds: numbe
 };
 
 /** تظبيط رد الموديل على بنية النمط قبل ما يرجع للعميل: عدد/ترتيب/حدود. */
-const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number, durationSeconds: number): unknown[] => {
+const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number, durationSeconds: number, imageCount = 0): unknown[] => {
   const roles = rolesFor(styleId, sceneCount);
   return scripts.map((raw) => {
     const entry = (raw ?? {}) as {kind?: unknown; title?: unknown; logline?: unknown; beats?: unknown; storyboard?: unknown};
@@ -297,7 +386,7 @@ const fitScripts = (scripts: unknown[], styleId: string, sceneCount: number, dur
     const title = clampText(entry.title, 48) || 'سيناريو';
     // الستوري بورد اختياري: لو الموديل مرجّعوش أو رجّعه بايظ بنحذفه
     // والسكربت القديم بيكمل زي ما كان (توافق خلفي).
-    const storyboard = fitStoryboard(entry.storyboard, title, durationSeconds);
+    const storyboard = fitStoryboard(entry.storyboard, title, durationSeconds, imageCount);
     return {
       kind: ['commercial', 'story', 'creative'].includes(entry.kind as string) ? entry.kind : 'commercial',
       title,
@@ -326,7 +415,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return fail('rate_limited', 'طلبات كتير في وقت قصير. استنى شوية وجرب تاني.', 429);
 
-  let payload: {idea?: unknown; language?: unknown; styleId?: unknown; durationSeconds?: unknown; aspect?: unknown};
+  let payload: {idea?: unknown; language?: unknown; styleId?: unknown; durationSeconds?: unknown; aspect?: unknown; images?: unknown};
   try {
     payload = await req.json();
   } catch {
@@ -346,6 +435,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     : 30;
   const sceneCount = sceneCountFor(durationSeconds);
 
+  const parsedImages = parseImages(payload.images);
+  if ('error' in parsedImages) return fail('invalid_images', parsedImages.error, 400);
+  const images = parsedImages.images;
+
   if (!API_KEY) {
     return fail('missing_key', 'المفتاح لسه متحطش في إعدادات الدالة (GEMINI_API_KEY).', 503);
   }
@@ -361,7 +454,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
           headers: {'content-type': 'application/json', 'x-goog-api-key': API_KEY},
           body: JSON.stringify({
             contents: [
-              {role: 'user', parts: [{text: `${buildPrompt(styleId, ASPECT_BRIEF[aspect], sceneCount, durationSeconds)}\n\nالفكرة: ${idea}`}]},
+              {
+                role: 'user',
+                // الصور الأول بنفس ترتيب imageIndex، وبعدها نص البرومبت والفكرة.
+                parts: [
+                  ...images.map((image) => ({inlineData: {mimeType: image.mimeType, data: image.data}})),
+                  {text: `${buildPrompt(styleId, ASPECT_BRIEF[aspect], sceneCount, durationSeconds, images.length)}\n\nالفكرة: ${idea}`},
+                ],
+              },
             ],
             generationConfig: {
               temperature: 0.75,
@@ -408,6 +508,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
                                   headline: {type: 'STRING'},
                                   subline: {type: 'STRING'},
                                   visual: {type: 'STRING', enum: VISUAL_TYPES},
+                                  imageIndex: {type: 'INTEGER'},
                                   items: {
                                     type: 'ARRAY',
                                     items: {
@@ -491,5 +592,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const scripts = Array.isArray(parsed.scripts) ? parsed.scripts : null;
   if (!scripts || scripts.length === 0) return fail('bad_model_output', 'رد الموديل مفيهوش سيناريوهات.', 502);
 
-  return json({scripts: fitScripts(scripts, styleId, sceneCount, durationSeconds), model: usedModel});
+  return json({scripts: fitScripts(scripts, styleId, sceneCount, durationSeconds, images.length), model: usedModel});
 });

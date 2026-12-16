@@ -1,7 +1,7 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {Player, type PlayerRef} from '@remotion/player';
-import {Badge, Button, Card, SectionTitle} from './ui';
-import {SHOWCASES, showcaseSize} from '../../src/compositions/showcase/registry';
+import {Badge, Button, Card, Chip, SectionTitle} from './ui';
+import {VISIBLE_SHOWCASES, showcaseSize} from '../../src/compositions/showcase/registry';
 import type {ShowcaseEntry, ShowcaseFormat} from '../../src/compositions/showcase/registry';
 import {detectRenderFormat, formatBytes, renderCompositionInBrowser} from '../lib/renderWeb';
 import type {RenderFormat, RenderProgress} from '../lib/renderWeb';
@@ -96,53 +96,47 @@ const StyleCard: React.FC<{entry: ShowcaseEntry; format: ShowcaseFormat}> = ({en
         />
       </div>
 
-      <div className="row" style={{marginTop: 12, gap: 8, flexWrap: 'wrap'}}>
-        <Button small variant="secondary" onClick={() => { playerRef.current?.unmute(); playerRef.current?.setVolume(1); playerRef.current?.play(); }}>
-          شغّل بالصوت
-        </Button>
-        <Button small onClick={start} disabled={state.stage === 'rendering'}>
-          {state.stage === 'rendering' ? 'بيترندر…' : 'صدّر مشهد العرض MP4'}
+      <div className="row wrap" style={{marginTop: 12}}>
+        <Button small variant="secondary" loading={state.stage === 'rendering'} onClick={start} disabled={state.stage === 'rendering'}>
+          {state.stage === 'rendering' ? 'بيترندر…' : 'نزّل مشهد العرض MP4'}
         </Button>
         {state.stage === 'rendering' && state.progress ? (
           <span className="small">{Math.round(state.progress.percent * 100)}٪</span>
         ) : null}
         {state.stage === 'done' && state.url ? (
-          <a className="button small primary" href={state.url} download={`${entry.styleId}-showcase-${format}.mp4`}>
+          <a className="btn small primary" href={state.url} download={`${entry.styleId}-showcase-${format}.mp4`}>
             نزّل الفيديو{state.size ? ` · ${formatBytes(state.size)}` : ''}
           </a>
         ) : null}
-        {state.stage === 'error' ? <span className="small" style={{color: '#ff8f8f'}}>{state.error}</span> : null}
+        {state.stage === 'error' ? <span className="small" role="alert" style={{color: 'var(--danger)'}}>{state.error}</span> : null}
       </div>
     </Card>
   );
 };
 
-/** معرض أنماط متقن: مشهد العرض لكل نمط، معاينة حقيقية وتصدير من المتصفح. */
+/** معرض ستايلات موشنا الثلاثة: مشهد عرض حقيقي لكل ستايل، معاينة وتصدير من المتصفح. */
 export const StyleGallery: React.FC = () => {
-  const [format, setFormat] = useState<ShowcaseFormat>('landscape');
+  const [format, setFormat] = useState<ShowcaseFormat>('vertical');
   return (
     <div className="stack">
       <Card>
         <SectionTitle
-          title="أنماط متقن"
-          subtitle="ستة قوالب بنفس الحركة والألوان اللي هتطلع في فيديوك. مدة فيديوك بتختارها بنفسك: ١٥ أو ٣٠ أو ٤٥ ثانية."
-          badge={<Badge tone="ready">{SHOWCASES.length} أنماط</Badge>}
+          title="ستايلات موشنا"
+          subtitle="٣ لغات بصرية مركّزة للإعلانات. دي مشاهد عرض حقيقية بنفس الحركة والألوان والمؤثرات اللي هتطلع في فيديوك — الحركة نفسها بتتبني من سيناريوك كل مرة."
+          badge={<Badge tone="ready">{VISIBLE_SHOWCASES.length} ستايلات</Badge>}
         />
-        <div className="row" style={{gap: 8}}>
-          <Button small variant={format === 'landscape' ? 'primary' : 'secondary'} onClick={() => setFormat('landscape')}>
-            ١٦:٩ أفقي
-          </Button>
-          <Button small variant={format === 'vertical' ? 'primary' : 'secondary'} onClick={() => setFormat('vertical')}>
-            ٩:١٦ رأسي
-          </Button>
+        <div className="chip-group">
+          <Chip selected={format === 'vertical'} onClick={() => setFormat('vertical')}>
+            ٩:١٦ رأسي · ريلز
+          </Chip>
+          <Chip selected={format === 'landscape'} onClick={() => setFormat('landscape')}>
+            ١٦:٩ أفقي · يوتيوب
+          </Chip>
         </div>
-        <p className="small" style={{marginTop: 10}}>
-          التصدير بيتم على جهازك من المتصفح بنفس محرك المعاينة، بدون سيرفر.
-        </p>
       </Card>
 
       <div className="grid two">
-        {SHOWCASES.map((entry) => (
+        {VISIBLE_SHOWCASES.map((entry) => (
           <StyleCard key={entry.styleId} entry={entry} format={format} />
         ))}
       </div>

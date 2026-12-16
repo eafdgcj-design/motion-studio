@@ -36,9 +36,9 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         defaultProps={{
-          title: 'استوديو الموشن',
+          title: 'موشنا',
           subtitle: 'FIRST RENDER',
-          kicker: 'MOTION STUDIO',
+          kicker: 'MOTIONNA',
         }}
       />
       <Composition

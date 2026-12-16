@@ -150,7 +150,7 @@ export const generateScripts = async (idea: string, apiKey: string): Promise<Gen
     return {
       scripts: buildDemoScripts(idea),
       source: 'demo',
-      notice: 'وضع تجريبي: السيناريوهات دي جاية من قوالب جاهزة في الكود، مش من موديل ذكاء اصطناعي. حط مفتاح Gemini في الإعدادات لو عايز توليد حقيقي.',
+      notice: 'وضع تجريبي: السيناريوهات دي جاية من قوالب جاهزة في الكود، مش من موديل ذكاء اصطناعي.',
     };
   }
 
@@ -226,7 +226,7 @@ export const generateScripts = async (idea: string, apiKey: string): Promise<Gen
     return {
       scripts: parsed,
       source: 'gemini',
-      notice: 'السيناريوهات دي اتولدت فعليًا من Gemini بالمفتاح اللي في الإعدادات.',
+      notice: 'السيناريوهات دي اتولدت فعليًا من Gemini.',
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'خطأ غير معروف';

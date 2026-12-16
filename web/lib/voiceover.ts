@@ -3,9 +3,12 @@ import {sceneSeconds} from '../../src/schema/project';
 import {GEMINI_ENDPOINT} from './geminiClient';
 
 /**
- * تعليق صوتي بلهجة مصرية: سطر لكل مشهد بيتبعت لدالة motion-voice
- * (Gemini TTS على السيرفر)، والكليبات بتركّب على توقيتات المشاهد
- * في ملف WAV واحد بيتحفظ في مكتبة الصوت وبيتمكس زي أي تعليق مرفوع.
+ * تعليق صوتي بلهجة مصرية: سطور المشاهد بتتبعت لدالة motion-voice
+ * (Gemini TTS على السيرفر) في قراءة واحدة متواصلة افتراضيًا — طلب
+ * واحد بدل طلب لكل مشهد عشان الحصة متتحرقش بعدد المشاهد — وبيطلع
+ * ملف WAV واحد بيتحفظ في مكتبة الصوت وبيتمكس زي أي تعليق مرفوع.
+ * النتيجة بتتكاش في IndexedDB بمفتاح من (السطور + الصوت + السرعة)،
+ * فإعادة توليد نفس السكريبت مش بتستهلك حصة تاني.
  * لو التوليد فشل، الفيديو بيتصدّر بالموسيقى والمؤثرات عادي.
  */
 
@@ -34,16 +37,31 @@ export const voiceLineForScene = (scene: Scene): string => {
   return parts.join('، ').slice(0, 240);
 };
 
-export const buildVoiceLines = (project: Project): string[] =>
-  project.scenes.map(voiceLineForScene).filter((line) => line.length > 0);
+export const buildVoiceLines = (project: Project): string[] => {
+  // المحرك الديناميكي: سطر التعليق المكتوب في الستوري بورد هو اللي
+  // بيتقال بالظبط، فتعديله في خطوة الستوري بورد يغيّر التعليق فعلًا.
+  if (project.engine === 'dynamic' && project.storyboard?.beats?.length) {
+    const lines = project.storyboard.beats
+      .map((beat) => clean(beat.spoken).slice(0, 240))
+      .filter((line) => line.length > 0);
+    if (lines.length > 0) return lines;
+  }
+  return project.scenes.map(voiceLineForScene).filter((line) => line.length > 0);
+};
 
 /** بداية كل مشهد بالثواني على التايم لاين. */
 export const sceneStartSeconds = (project: Project): number[] => {
   const starts: number[] = [];
   let cursor = 0;
-  for (const scene of project.scenes) {
+  // بدايات البيتز في المحرك الديناميكي، وبدايات المشاهد في الكلاسيكي —
+  // عشان كل سطر تعليق يبدأ مع مشهده في الحالتين.
+  const durations =
+    project.engine === 'dynamic' && project.storyboard?.beats?.length
+      ? project.storyboard.beats.map((beat) => Math.max(0.1, beat.seconds || 0))
+      : project.scenes.map(sceneSeconds);
+  for (const seconds of durations) {
     starts.push(cursor);
-    cursor += sceneSeconds(scene);
+    cursor += seconds;
   }
   return starts;
 };
@@ -52,12 +70,15 @@ export type VoiceClip = {index: number; wavBase64: string; seconds: number; samp
 
 export type VoiceResult =
   | {ok: true; clips: VoiceClip[]; voice: string; model: string}
-  | {ok: false; code: string; message: string};
+  | {ok: false; code: string; message: string; retryAfterSeconds?: number};
 
 export type VoiceRequestOptions = {
   /** سرعة الإلقاء 0.8..1.3 (1 = الطبيعي) — الدالة بتوجّه بيها الـTTS. */
   speed?: number;
-  /** سطر واحد متواصل بوقفات طبيعية بدل كليب لكل مشهد. */
+  /**
+   * قراءة واحدة متواصلة بوقفات طبيعية بدل كليب لكل مشهد.
+   * الافتراضي true (طلب واحد = حصة مرة واحدة)؛ false بس لو اتطلبت صراحةً.
+   */
   singleTake?: boolean;
 };
 
@@ -72,8 +93,36 @@ export const buildVoiceRequest = (
   lines,
   voice,
   speed: clampSpeed(opts?.speed),
-  singleTake: opts?.singleTake === true,
+  singleTake: opts?.singleTake !== false,
 });
+
+/** رسالة عربية واضحة لكل كود خطأ، بدل رسالة السيرفر العامة. */
+export const friendlyVoiceError = (code: string, serverMessage?: string, retryAfterSeconds?: number): string => {
+  switch (code) {
+    case 'upstream_quota': {
+      const wait = retryAfterSeconds
+        ? ` Gemini طالب الانتظار حوالي ${retryAfterSeconds} ثانية.`
+        : ' الحصة بتتجدد لوحدها مع الوقت.';
+      return `حصة Gemini الصوتية خلصت مؤقتًا — جرّبنا كل الموديلات المتاحة.${wait} اضغط «حاول تاني» بعد شوية، أو قلّل عدد المشاهد/النص. الفيديو يقدر يتصدّر بالموسيقى والمؤثرات من غير تعليق.`;
+    }
+    case 'rate_limited':
+      return 'طلبات توليد كتير في وقت قصير من نفس الجهاز. استنى دقايق واضغط «حاول تاني» — التعليق اللي عندك لسه محفوظ.';
+    case 'upstream_key':
+    case 'missing_key':
+      return 'مشكلة في مفتاح Gemini على السيرفر (مرفوض أو مش متظبط). دي مش حصة — المحاولة تاني دلوقتي مش هتحلّها لحد ما المفتاح يتظبط.';
+    case 'upstream_no_audio':
+      return 'Gemini رد من غير صوت. اضغط «حاول تاني»، ولو اتكررت قلّل نص المشاهد.';
+    case 'upstream_bad_request':
+      return 'Gemini رفض طلب التوليد. قلّل نص المشاهد واضغط «حاول تاني».';
+    case 'network':
+      return 'مش قادر أوصل لدالة الصوت — اتأكد من النت واضغط «حاول تاني».';
+    default:
+      return (
+        serverMessage ??
+        'توليد التعليق الصوتي مش متاح دلوقتي — الفيديو هيتصدّر بالموسيقى والمؤثرات، أو اضغط «حاول تاني».'
+      );
+  }
+};
 
 export const requestVoiceover = async (
   lines: string[],
@@ -89,21 +138,29 @@ export const requestVoiceover = async (
       signal,
     });
     const data = (await response.json().catch(() => null)) as
-      | {clips?: VoiceClip[]; voice?: string; model?: string; error?: {code?: string; message?: string}}
+      | {
+          clips?: VoiceClip[];
+          voice?: string;
+          model?: string;
+          error?: {code?: string; message?: string; detail?: {retryAfterSeconds?: number}};
+        }
       | null;
     if (!response.ok || !data?.clips?.length) {
+      const code = data?.error?.code ?? `http_${response.status}`;
+      const retryAfterSeconds = data?.error?.detail?.retryAfterSeconds;
       return {
         ok: false,
-        code: data?.error?.code ?? `http_${response.status}`,
-        message:
-          data?.error?.message ??
-          'توليد التعليق الصوتي مش متاح دلوقتي — الفيديو هيتصدّر بالموسيقى والمؤثرات.',
+        code,
+        message: friendlyVoiceError(code, data?.error?.message, retryAfterSeconds),
+        ...(retryAfterSeconds ? {retryAfterSeconds} : {}),
       };
     }
     return {ok: true, clips: data.clips, voice: data.voice ?? voice, model: data.model ?? 'gemini-tts'};
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return {ok: false, code: 'network', message: `مش قادر أوصل لدالة الصوت: ${message}`};
+    if (error instanceof Error && error.name === 'AbortError') {
+      return {ok: false, code: 'aborted', message: 'اتلغى توليد التعليق.'};
+    }
+    return {ok: false, code: 'network', message: friendlyVoiceError('network')};
   }
 };
 
@@ -223,24 +280,159 @@ export const assembleVoiceWav = (
   return {bytes: wavBytes(total, sampleRate), seconds: Math.round((total.length / sampleRate) * 10) / 10};
 };
 
-/** توليد + تركيب في خطوة واحدة، بيرجع Blob جاهز للحفظ في المكتبة. */
+/**
+ * كاش التعليق المولّد: نفس (السطور + الصوت + السرعة + وضع القراءة)
+ * بيرجع نفس الملف من IndexedDB من غير ما يلمس الحصة. قاعدة منفصلة
+ * عن مكتبة الصوت لأن المكتبة بتحفظ بمعرّف عشوائي ومفيهاش بحث
+ * بالمفتاح، وتعديلها مش في نطاق الشغل ده. لو IndexedDB مش متاح
+ * (وضع خاص مثلًا) بنقع على كاش في الذاكرة لعمر الجلسة.
+ */
+export type CachedVoiceover = {blob: Blob; seconds: number; model: string};
+
+/** المادة اللي بيتحسب منها مفتاح الكاش — تطبيع مسافات وسرعة برقمين عشريين. */
+export const voiceCacheKeyMaterial = (
+  lines: string[],
+  voice: string,
+  speed: number,
+  singleTake = true,
+): string =>
+  JSON.stringify({
+    v: 1,
+    lines: lines.map((line) => line.replace(/\s+/g, ' ').trim()).filter((line) => line.length > 0),
+    voice,
+    speed: Math.round(clampSpeed(speed) * 100) / 100,
+    singleTake,
+  });
+
+/** FNV-1a 64-bit كبديل لو crypto.subtle مش متاح (سياق غير آمن). */
+export const fnv1aHex = (text: string): string => {
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= BigInt(text.charCodeAt(i));
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString(16).padStart(16, '0');
+};
+
+export const voiceCacheKey = async (
+  lines: string[],
+  voice: string,
+  speed: number,
+  singleTake = true,
+): Promise<string> => {
+  const material = voiceCacheKeyMaterial(lines, voice, speed, singleTake);
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(material));
+    const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    return `voice-v1-${hex}`;
+  } catch {
+    return `voice-v1-fnv-${fnv1aHex(material)}`;
+  }
+};
+
+const CACHE_DB = 'motion-voice-cache';
+const CACHE_STORE = 'voiceovers';
+const CACHE_MAX_ENTRIES = 20;
+const memoryCache = new Map<string, CachedVoiceover>();
+
+type CacheRecord = CachedVoiceover & {key: string; createdAt: number};
+
+const openCacheDb = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.open(CACHE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(CACHE_STORE)) db.createObjectStore(CACHE_STORE, {keyPath: 'key'});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB مش متاح'));
+  });
+
+const cacheTx = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
+  const db = await openCacheDb();
+  return new Promise<T>((resolve, reject) => {
+    const transaction = db.transaction(CACHE_STORE, mode);
+    const request = run(transaction.objectStore(CACHE_STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('فشل الوصول لكاش التعليق'));
+    transaction.oncomplete = () => db.close();
+  });
+};
+
+export const getCachedVoiceover = async (key: string): Promise<CachedVoiceover | null> => {
+  const inMemory = memoryCache.get(key);
+  if (inMemory) return inMemory;
+  try {
+    const record = await cacheTx<CacheRecord | undefined>(
+      'readonly',
+      (store) => store.get(key) as IDBRequest<CacheRecord | undefined>,
+    );
+    if (!record?.blob) return null;
+    const cached = {blob: record.blob, seconds: record.seconds, model: record.model};
+    memoryCache.set(key, cached);
+    return cached;
+  } catch {
+    return null;
+  }
+};
+
+export const putCachedVoiceover = async (key: string, value: CachedVoiceover): Promise<void> => {
+  memoryCache.set(key, value);
+  try {
+    await cacheTx('readwrite', (store) =>
+      store.put({...value, key, createdAt: Date.now()} satisfies CacheRecord),
+    );
+    // تقليم: الكاش للسكريبتات الأخيرة بس، مش أرشيف دائم.
+    const all = (await cacheTx<CacheRecord[]>('readonly', (store) => store.getAll() as IDBRequest<CacheRecord[]>)) ?? [];
+    if (all.length > CACHE_MAX_ENTRIES) {
+      const stale = all.sort((a, b) => a.createdAt - b.createdAt).slice(0, all.length - CACHE_MAX_ENTRIES);
+      for (const record of stale) {
+        memoryCache.delete(record.key);
+        await cacheTx('readwrite', (store) => store.delete(record.key));
+      }
+    }
+  } catch {
+    // الكاش تحسين مش شرط: فشل الحفظ ميبوّظش توليد نجح أصلًا.
+  }
+};
+
+export type GenerateVoiceoverResult =
+  | {ok: true; blob: Blob; seconds: number; model: string; cached: boolean}
+  | {ok: false; message: string; code: string; retryAfterSeconds?: number};
+
+/**
+ * توليد + تركيب في خطوة واحدة، بيرجع Blob جاهز للحفظ في المكتبة.
+ * افتراضيًا قراءة واحدة متواصلة (طلب واحد) وكاش لنفس السكريبت؛
+ * force: true بيتجاوز الكاش لما المستخدم عايز أداء جديد فعلًا.
+ */
 export const generateVoiceoverBlob = async (
   project: Project,
   voice: string,
   signal?: AbortSignal,
   speed = 1,
-): Promise<{ok: true; blob: Blob; seconds: number; model: string} | {ok: false; message: string}> => {
+  opts?: {force?: boolean; singleTake?: boolean},
+): Promise<GenerateVoiceoverResult> => {
   const lines = buildVoiceLines(project);
-  if (lines.length === 0) return {ok: false, message: 'المشاهد مفيهاش نص يتقال.'};
-  // كليب لكل مشهد هنا عشان التركيب يفضل مربوط ببدايات المشاهد؛
-  // الـsingleTake متاح من requestVoiceover للي عايز قراءة واحدة متواصلة.
-  const result = await requestVoiceover(lines, voice, signal, {speed});
-  if (!result.ok) return {ok: false, message: result.message};
+  if (lines.length === 0) return {ok: false, message: 'المشاهد مفيهاش نص يتقال.', code: 'invalid_request'};
+  const singleTake = opts?.singleTake !== false;
+  const cacheKey = await voiceCacheKey(lines, voice, speed, singleTake);
+  if (!opts?.force) {
+    const cached = await getCachedVoiceover(cacheKey);
+    if (cached) return {ok: true, ...cached, cached: true};
+  }
+  const result = await requestVoiceover(lines, voice, signal, {speed, singleTake});
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: result.message,
+      code: result.code,
+      ...(result.retryAfterSeconds ? {retryAfterSeconds: result.retryAfterSeconds} : {}),
+    };
+  }
   const {bytes, seconds} = assembleVoiceWav(result.clips, sceneStartSeconds(project));
-  return {
-    ok: true,
-    blob: new Blob([bytes.buffer as ArrayBuffer], {type: 'audio/wav'}),
-    seconds,
-    model: result.model,
-  };
+  const blob = new Blob([bytes.buffer as ArrayBuffer], {type: 'audio/wav'});
+  await putCachedVoiceover(cacheKey, {blob, seconds, model: result.model});
+  return {ok: true, blob, seconds, model: result.model, cached: false};
 };

@@ -1,14 +1,15 @@
 import React from 'react';
 import type {Project} from '../../src/schema/project';
-import {MUTQIN_STYLES, STYLE_META, createProject, totalSeconds} from '../../src/schema/project';
+import {createProject, totalSeconds} from '../../src/schema/project';
+import {styleName} from '../lib/focusStyles';
 import {Preview} from './Preview';
 import {previewStyle} from '../lib/stylePreview';
-import {Button} from './ui';
+import {Badge, Button} from './ui';
 
 const heroProject: Project = createProject({
   id: 'project-hero',
   name: 'عرض تجريبي',
-  styleId: 'kinetic',
+  styleId: 'typo',
   scenes: [
     {
       id: 'hero-1',
@@ -25,7 +26,7 @@ const heroProject: Project = createProject({
       seconds: 4.5,
       title: 'إيه اللي بيحصل؟',
       subtitle: '',
-      items: ['تكتب الفكرة', 'تختار النمط', 'تستلم الفيديو'],
+      items: ['تكتب الفكرة', 'تختار الشكل', 'تستلم الفيديو'],
       bigNumber: '',
     },
   ],
@@ -36,60 +37,99 @@ type Props = {
   onNew: () => void;
   onOpen: (id: string) => void;
   onProjects: () => void;
-  onSettings: () => void;
+  onStyles: () => void;
 };
 
-const styleName = (id: string): string =>
-  MUTQIN_STYLES.find((style) => style.id === id)?.name ?? STYLE_META.find((style) => style.id === id)?.name ?? id;
+const HOW = [
+  {
+    title: 'اكتب الفكرة وارفع صورك',
+    text: 'جملة واحدة عن منتجك أو عرضك، وصور المنتج أو اللوجو لو عندك — الذكاء الاصطناعي بيقراها ويبني عليها.',
+  },
+  {
+    title: 'راجع الستوري بورد',
+    text: '٣ سيناريوهات بستوري بورد كامل: كل مشهد له شكل وحركة حسب معناه. عدّل أي عنوان أو سطر تعليق والمعاينة تتحدث لحظيًا.',
+  },
+  {
+    title: 'الصوت والتصدير',
+    text: 'موسيقى ومؤثرات متزامنة وتعليق صوتي بالمصري، وبعدين حمّل MP4 جاهز للنشر من موبايلك على طول.',
+  },
+];
 
-export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onSettings}) => {
+export const Home: React.FC<Props> = ({projects, onNew, onOpen, onProjects, onStyles}) => {
   const recent = projects.slice(0, 4);
   return (
-    <div className="stack" style={{gap: 30}}>
+    <div className="stack" style={{gap: 34}}>
       <section className="home-hero">
-        <div className="home-hero-copy">
-          <h1>اعمل فيديو موشن من فكرة مكتوبة</h1>
-          <p className="lead">اكتب فكرتك، اختار الشكل، وسيبنا نطلع الفيديو.</p>
-          <Button variant="primary" className="btn-hero" onClick={onNew}>
+        <div className="stack" style={{gap: 18, alignItems: 'flex-start'}}>
+          <Badge tone="ready">موشن جرافيك بالذكاء الاصطناعي</Badge>
+          <h1>
+            فكرتك تبقى <span className="hl">فيديو موشن</span> في دقايق
+          </h1>
+          <p className="lead">
+            اكتب الفكرة أو ارفع صور منتجك، وموشنا يبني الستوري بورد والحركة والموسيقى والتعليق بالمصري — وتستلم فيديو
+            جاهز للريلز والتيك توك من غير ما تفتح برنامج مونتاج.
+          </p>
+          <Button variant="primary" className="hero" onClick={onNew}>
             ابدأ فيديو جديد
           </Button>
+          <div className="hero-points">
+            <Badge tone="off">٣ ستايلات إعلانية</Badge>
+            <Badge tone="off">تعليق صوتي بالمصري</Badge>
+            <Badge tone="off">صورك جوه الفيديو</Badge>
+            <Badge tone="off">بيتحفظ على جهازك</Badge>
+          </div>
         </div>
-        <div className="hero-phone home-hero-visual">
+        <div className="home-hero-visual">
           <Preview project={heroProject} controls={false} autoPlay initialFrame={10} />
         </div>
       </section>
 
       <section>
-        <div className="row between" style={{marginBottom: 12}}>
+        <div className="row between wrap" style={{marginBottom: 14}}>
+          <h2>بيشتغل إزاي؟</h2>
+          <Button variant="ghost" small onClick={onStyles}>
+            شوف الستايلات ‹
+          </Button>
+        </div>
+        <div className="how-grid">
+          {HOW.map((item, index) => (
+            <div key={item.title} className="how-card">
+              <div className="how-num">{index + 1}</div>
+              <strong style={{display: 'block', marginBottom: 6}}>{item.title}</strong>
+              <p className="small">{item.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="row between" style={{marginBottom: 14}}>
           <h2>مشاريعي</h2>
-          <div className="row" style={{gap: 8}}>
-            {projects.length > 3 ? (
-              <Button variant="ghost" small onClick={onProjects}>
-                شوف الكل ({projects.length})
-              </Button>
-            ) : null}
-            <Button variant="ghost" small onClick={onSettings}>
-              الإعدادات
+          {projects.length > 4 ? (
+            <Button variant="ghost" small onClick={onProjects}>
+              شوف الكل ({projects.length}) ‹
             </Button>
-          </div>
+          ) : null}
         </div>
         {recent.length === 0 ? (
-          <div className="empty">لسه مفيش مشاريع. اضغط «ابدأ فيديو جديد» ونعمل أول واحد.</div>
+          <div className="empty">
+            لسه مفيش مشاريع. دوس «ابدأ فيديو جديد» ونعمل أول واحد مع بعض.
+          </div>
         ) : (
-          <div className="stack">
+          <div className="stack" style={{gap: 10}}>
             {recent.map((project) => (
               <button className="project-row as-button" key={project.id} onClick={() => onOpen(project.id)} type="button">
-                <div
-                  className="thumb"
-                  style={previewStyle(project.styleId)}
-                />
-                <div style={{flex: 1, minWidth: 0, textAlign: 'right'}}>
-                  <div style={{fontWeight: 700}}>{project.name}</div>
+                <div className="thumb" style={previewStyle(project.styleId)} aria-hidden="true" />
+                <div style={{flex: 1, minWidth: 0}}>
+                  <div style={{fontWeight: 800}}>{project.name}</div>
                   <div className="small">
-                    {styleName(project.styleId)} · {project.scenes.length} مشاهد · {totalSeconds(project).toFixed(1)} ثانية
+                    {styleName(project.styleId)} · {(project.storyboard?.beats.length ?? project.scenes.length)} مشاهد ·{' '}
+                    {totalSeconds(project).toFixed(1)} ثانية
                   </div>
                 </div>
-                <span className="row-arrow">‹</span>
+                <span className="row-arrow" aria-hidden="true">
+                  ‹
+                </span>
               </button>
             ))}
           </div>
